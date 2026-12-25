@@ -175,7 +175,7 @@
     }
     #reactorWrap canvas { width: 100% !important; height: 100% !important; display: block; }
     .reactor-hud {
-      position: absolute; bottom: 8px; left: 8px; right: 8px;
+      position: absolute; bottom: 8px; left: 8px; right: 8px; z-index: 2;
       display: flex; justify-content: space-between; gap: 6px; pointer-events: none;
     }
     .hud-tag {
@@ -1291,6 +1291,9 @@ function showCryptoStartState() {
   if (barWrap) barWrap.classList.add('hidden');
   const sideBtn = document.getElementById('btnStartCryptoSide');
   if (sideBtn) sideBtn.classList.remove('hidden');
+  currentQ = null;
+  questionSolved = false;
+  const barFill = document.getElementById('qTimerBarFill'); if (barFill) barFill.style.width = '0%';
   const timerPill = document.getElementById('qTimerPill');
   if (timerPill) timerPill.textContent = '⏱ Chờ';
 }
@@ -1404,6 +1407,10 @@ function resetCrypto() {
   stealWinnerTeamIdx = null;
   stealOriginTeamIdx = null;
   usedCorrectQIds = new Set();
+  usedQuestionIds = new Set();
+  closeModal('finalBoardModal');
+  closeModal('stealJudgeModal');
+  closeModal('stealModal');
   updateMaxRoundsUI();
   document.getElementById('cryptoActionBar').classList.add('hidden');
   renderCryptoBoard();
@@ -1536,7 +1543,12 @@ function renderCryptoBoard() {
   if (cur) document.getElementById('hudTrace').textContent = hideSecretStats ? 'Trace: Ẩn' : `Trace lượt: ${cur.trace}%`;
   reactorShieldOn = !!(cur && cur.shieldType);
   const aw = document.getElementById("arenaWrap");
-  if (aw && !arenaRenderer) renderArena2DFallback(aw);
+  if (aw) {
+    const glCanvas = aw.querySelector('canvas:not(#arena2dFallback)');
+    if (!arenaRenderer || !glCanvas || glCanvas.style.display === 'none') {
+      renderArena2DFallback(aw);
+    }
+  }
 }
 
 // Crypto Action Bar (1 of 3)
@@ -2790,19 +2802,24 @@ function toggleArena() {
   wrap.classList.toggle('hidden');
   if (!wrap.classList.contains('hidden') && arenaRenderer) {
     const w = wrap.clientWidth || 600;
-    arenaCamera.aspect = w / 230;
+    const h = wrap.clientHeight || 185;
+    arenaCamera.aspect = w / h;
     arenaCamera.updateProjectionMatrix();
-    arenaRenderer.setSize(w, 230);
+    arenaRenderer.setSize(w, h);
   }
 }
 
 function renderArena2DFallback(wrap, reason) {
   if (!wrap) return;
+  // Hide any blank Three.js canvas if present
+  wrap.querySelectorAll('canvas').forEach(c => {
+    if (c.id !== 'arena2dFallback') c.style.display = 'none';
+  });
   let fb = document.getElementById('arena2dFallback');
   if (!fb) {
     fb = document.createElement('canvas');
     fb.id = 'arena2dFallback';
-    fb.style.cssText = 'width:100%;height:100%;display:block;';
+    fb.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;';
     wrap.insertBefore(fb, wrap.firstChild);
   }
   const rect = wrap.getBoundingClientRect();
@@ -2853,14 +2870,28 @@ function initArena3D() {
   arenaCamera.lookAt(0, 0.6, 0);
 
   try {
-    arenaRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    arenaRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, failIfMajorPerformanceCaveat: false });
+    const gl = arenaRenderer.getContext && arenaRenderer.getContext();
+    if (!gl) throw new Error('No WebGL context');
   } catch (err) {
-    renderArena2DFallback(wrap, 'WebGL bị chặn — đang dùng 2D');
+    arenaRenderer = null;
+    renderArena2DFallback(wrap, 'Chế độ 2D (WebGL không khả dụng)');
     return;
   }
-  arenaRenderer.setSize(wrap.clientWidth || 600, 230);
-  arenaRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const rect = wrap.getBoundingClientRect();
+  const arenaW = Math.max(320, Math.floor(rect.width || wrap.clientWidth || 600));
+  const arenaH = Math.max(150, Math.floor(rect.height || wrap.clientHeight || 185));
+  arenaCamera.aspect = arenaW / arenaH;
+  arenaCamera.updateProjectionMatrix();
+  arenaRenderer.setSize(arenaW, arenaH);
+  arenaRenderer.domElement.style.cssText = 'width:100%;height:100%;display:block;';
   wrap.insertBefore(arenaRenderer.domElement, wrap.firstChild);
+
+  arenaRenderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    arenaRenderer = null;
+    renderArena2DFallback(wrap, 'Mất ngữ cảnh WebGL — chuyển 2D');
+  }, false);
 
   const l1 = new THREE.DirectionalLight(0xffffff, 1.2); l1.position.set(6, 10, 8); arenaScene.add(l1);
   const l2 = new THREE.AmbientLight(0xbae6fd, 0.85); arenaScene.add(l2);
@@ -2890,9 +2921,10 @@ function initArena3D() {
   window.addEventListener('resize', () => {
     if (!wrap || wrap.classList.contains('hidden')) return;
     const w = wrap.clientWidth || 600;
-    arenaCamera.aspect = w / 230;
+    const h = wrap.clientHeight || 185;
+    arenaCamera.aspect = w / h;
     arenaCamera.updateProjectionMatrix();
-    arenaRenderer.setSize(w, 230);
+    arenaRenderer.setSize(w, h);
   });
 
   function animateArena(t) {
@@ -2953,6 +2985,13 @@ function initArena3D() {
     arenaRenderer.render(arenaScene, arenaCamera);
   }
   animateArena(0);
+  setTimeout(() => {
+    const c = arenaRenderer && arenaRenderer.domElement;
+    if (!c || c.width === 0 || c.height === 0) {
+      arenaRenderer = null;
+      renderArena2DFallback(wrap, 'Chế độ 2D (WebGL trống)');
+    }
+  }, 250);
 }
 
 function rebuildArenaTowers() {
@@ -3890,6 +3929,8 @@ function resetMoleAll() {
   moleGameStarted = false;
   moleAnsweredGroups = new Set();
   moleUsedQIds = new Set();
+  closeModal('moleFinalModal');
+  document.getElementById('moleInvestigateDock')?.classList.add('hidden');
   moleGroupsState = {};
   ensureMoleGroupsInit();
   activeMoleGroupId = configGroups[0]?.id || 'G1';
@@ -4183,6 +4224,10 @@ initArena3D();
 resetCrypto();
 initMoleState();
 showCryptoStartState();
+setTimeout(() => {
+  const aw = document.getElementById('arenaWrap');
+  if (aw && !arenaRenderer) renderArena2DFallback(aw);
+}, 120);
 </script>
 </body>
 </html>
