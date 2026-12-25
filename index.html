@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHEM-BREACH 3D — Bài 15: Phản ứng oxi hóa – khử (Hóa học 10)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      --bg-ice: #eef5fb;
+      --surface: #ffffff;
+      --border: #cfe0ef;
+      --ink: #0f2438;
+      --muted: #4b657d;
+      --sky: #0369a1;
+      --emerald: #15803d;
+      --amber: #b45309;
+      --rose: #b91c1c;
+      --violet: #6d28d9;
+    }
+
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 12% 8%, #e0f2fe 0%, var(--bg-ice) 48%, #e8eef9 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 10px 28px -12px rgba(15, 36, 56, 0.12);
+    }
+
+    .mode-tab { transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+    .mode-tab.active-sky { background: linear-gradient(135deg, #0369a1, #0284c7); color: #fff; border-color: #0369a1; box-shadow: 0 8px 18px -6px rgba(3, 105, 161, 0.45); transform: translateY(-1px); }
+    .mode-tab.active-violet { background: linear-gradient(135deg, #6d28d9, #7c3aed); color: #fff; border-color: #6d28d9; box-shadow: 0 8px 18px -6px rgba(109, 40, 217, 0.45); transform: translateY(-1px); }
+    .mode-tab.active-rose { background: linear-gradient(135deg, #b91c1c, #dc2626); color: #fff; border-color: #b91c1c; box-shadow: 0 8px 18px -6px rgba(185, 28, 28, 0.45); transform: translateY(-1px); }
+
+    .mode-panel { animation: panelFade 0.22s ease-out; }
+    @keyframes panelFade { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+    .node-group { cursor: grab; touch-action: none; }
+    .node-group:active { cursor: grabbing; }
+
+    .pulse-ring { transform-box: fill-box; transform-origin: center; animation: radarPulse 2.2s infinite ease-out; }
+    @keyframes radarPulse { 0% { transform: scale(0.94); opacity: 0.72; } 100% { transform: scale(1.42); opacity: 0; } }
+
+    .bar-fill { transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    .shake-flash { animation: shakeRed 0.42s ease-in-out; }
+    @keyframes shakeRed {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.45); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    .admin-tab-btn.active { background: #0369a1; color: #fff; border-color: #0369a1; }
+    .toast-enter { animation: toastIn 0.2s ease-out; }
+    @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  </style>
+</head>
+<body class="p-3 sm:p-5">
+  <div class="max-w-7xl mx-auto space-y-4">
+    <!-- HEADER -->
+    <header class="glass-card px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-sky-700">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-2xl bg-sky-100 border border-sky-300 flex items-center justify-center text-sky-800 font-extrabold text-lg shrink-0">
+          e⁻
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-slate-900 truncate">CHEM-BREACH 3D</h1>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800 border border-sky-200">
+              Hóa học 10 • KNTT • 4 Chế độ • 7 Dạng câu hỏi
+            </span>
+          </div>
+          <p id="lessonTitleDisplay" class="text-xs sm:text-sm text-slate-600 font-medium truncate">
+            Bài 15: Phản ứng oxi hóa – khử (CT GDPT 2018 • Biết 40% / Hiểu 30% / Vận dụng 30%)
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openRulesModal()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 transition">
+          📖 Luật chơi
+        </button>
+        <button id="soundToggleBtn" onclick="toggleMute()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition flex items-center gap-1.5">
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">Âm thanh: Bật</span>
+        </button>
+        <button onclick="openAdminModal()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-300 transition">
+          🔒 Khóa GV (PIN)
+        </button>
+      </div>
+    </header>
+
+    <!-- 4 MODE TABS -->
+    <nav class="glass-card p-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap gap-2 flex-1">
+        <button id="tab-crypto" onclick="switchMode('crypto')" class="mode-tab active-sky px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-sky-200 bg-sky-50 text-sky-900">
+          1. Crypto Breach (Đào &amp; Cướp)
+        </button>
+        <button id="tab-mole" onclick="switchMode('mole')" class="mode-tab px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-violet-200 bg-violet-50 text-violet-900">
+          2. Mole Hunt (Gián điệp)
+        </button>
+        <button id="tab-siege" onclick="switchMode('siege')" class="mode-tab px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-violet-200 bg-violet-50 text-violet-900">
+          3. Node Siege (Chiếm lõi)
+        </button>
+        <button id="tab-sabotage" onclick="switchMode('sabotage')" class="mode-tab px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-rose-200 bg-rose-50 text-rose-900">
+          4. Lab Sabotage (Phá bẫy)
+        </button>
+      </div>
+      <div class="flex items-center gap-2 px-2">
+        <span class="text-xs font-semibold text-slate-500">Vòng:</span>
+        <span id="roundBadge" class="text-xs font-extrabold text-sky-900 bg-sky-100 px-2.5 py-1 rounded-full">1</span>
+        <span class="text-xs font-semibold text-slate-500 ml-1">Tiến độ:</span>
+        <span id="breachProgressText" class="text-xs font-extrabold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full">0 / 6 Node</span>
+      </div>
+    </nav>
+
+    <!-- MODE BANNER -->
+    <section id="modeBanner" class="mode-panel glass-card p-4 border-l-4 border-l-sky-700"></section>
+
+    <!-- MAIN GRID -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- LEFT COLUMN -->
+      <div class="lg:col-span-4 space-y-4">
+        <!-- 3D Reactor Core -->
+        <div class="glass-card p-4 border-t-4 border-t-sky-700">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900">Lõi Oxi Hóa – Khử 3D</h2>
+              <p class="text-xs text-slate-500">Hạt nhân • Quỹ đạo e⁻ • Khiên • Sóng xung kích</p>
+            </div>
+            <span id="reactorStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800">Ổn định</span>
+          </div>
+          <div id="reactorContainer" class="relative w-full h-52 sm:h-56 rounded-2xl overflow-hidden border border-sky-200 bg-gradient-to-b from-sky-100 via-white to-indigo-100">
+            <canvas id="reactorCanvas" class="w-full h-full block"></canvas>
+            <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] font-semibold pointer-events-none">
+              <span class="px-2 py-0.5 rounded-md bg-white/90 text-slate-800 border border-slate-200">
+                Trace: <strong id="hudTrace" class="text-rose-700">0%</strong>
+              </span>
+              <span class="px-2 py-0.5 rounded-md bg-white/90 text-slate-800 border border-slate-200">
+                Timer: <strong id="hudTimer" class="text-sky-800">02:00</strong>
+              </span>
+            </div>
+          </div>
+
+          <!-- Lab Sabotage Timer Controls -->
+          <div id="sabotageTimerControls" class="hidden mt-3 p-2.5 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+            <div class="flex items-center justify-between gap-1.5 flex-wrap">
+              <span class="text-[11px] font-extrabold text-rose-800">Hẹn giờ:</span>
+              <div class="flex gap-1">
+                <button onclick="setSabotageDuration(60)" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-rose-200 text-rose-800 hover:bg-rose-100">60s</button>
+                <button onclick="setSabotageDuration(120)" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-rose-200 text-rose-800 hover:bg-rose-100">120s</button>
+                <button onclick="setSabotageDuration(180)" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-rose-200 text-rose-800 hover:bg-rose-100">180s</button>
+              </div>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="toggleTimerPause()" id="timerPauseBtn" class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-700 hover:bg-rose-800 text-white">⏸ Tạm dừng</button>
+              <button onclick="resetSabotageTimer()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white border border-rose-300 text-rose-800 hover:bg-rose-100">↺ Đặt lại</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Roster / Leaderboard / Mole Investigation -->
+        <div class="glass-card p-4 border-t-4 border-t-violet-700">
+          <div class="flex items-center justify-between mb-3 gap-2">
+            <h2 id="rosterTitle" class="text-sm font-extrabold text-slate-900">Bảng Xếp Hạng ChemCoin</h2>
+            <button onclick="resetMatch()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition shrink-0">
+              ↻ Ván mới
+            </button>
+          </div>
+          <div id="moleGroupBar" class="hidden mb-3 flex items-center gap-1.5 flex-wrap"></div>
+          <div id="rosterContainer" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <div class="lg:col-span-8 space-y-4">
+        <!-- Draggable Network Map -->
+        <div class="glass-card p-4 border-t-4 border-t-sky-700">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold text-slate-900">
+                Bản Đồ Mạng Kéo-Thả (Subnet 1 → Subnet 2 → Root Core)
+              </h2>
+              <p class="text-xs text-slate-500">Kéo tự do các Node bằng chuột hoặc cảm ứng; chạm để mở câu hỏi. Tên chất đích đã được mã hóa.</p>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] font-semibold">
+              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">Biết</span>
+              <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">Hiểu</span>
+              <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200">Vận dụng</span>
+            </div>
+          </div>
+
+          <div class="relative w-full rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/90 via-white to-cyan-50/80 overflow-hidden">
+            <svg id="networkSvg" viewBox="0 0 820 330" class="w-full h-64 sm:h-72 select-none block">
+              <defs>
+                <pattern id="gridDots" width="28" height="28" patternUnits="userSpaceOnUse">
+                  <circle cx="2" cy="2" r="1.2" fill="#bae6fd" />
+                </pattern>
+              </defs>
+              <rect width="820" height="330" fill="url(#gridDots)" />
+              <text x="135" y="24" text-anchor="middle" font-size="11" font-weight="800" fill="#0369a1" opacity="0.7">SUBNET 1</text>
+              <text x="415" y="24" text-anchor="middle" font-size="11" font-weight="800" fill="#6d28d9" opacity="0.7">SUBNET 2</text>
+              <text x="695" y="24" text-anchor="middle" font-size="11" font-weight="800" fill="#b91c1c" opacity="0.7">ROOT CORE</text>
+              <g id="linksLayer"></g>
+              <g id="nodesLayer"></g>
+            </svg>
+            <button onclick="resetNodePositions()" class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/95 hover:bg-sky-50 text-sky-800 border border-sky-300 shadow-sm transition">
+              Căn lại sơ đồ
+            </button>
+          </div>
+        </div>
+
+        <!-- Lab Sabotage Tactical Choices -->
+        <div id="sabotageChoices" class="hidden glass-card p-3.5 border-l-4 border-l-rose-700 bg-rose-50/60">
+          <div class="text-xs font-extrabold text-rose-900 mb-2">Chọn chiến thuật hạ nhiệt lò phản ứng:</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button onclick="pickSabotageLevel('Biết')" class="p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-left transition">
+              <div class="text-xs font-extrabold text-emerald-800">Biết — Hạ nhiệt an toàn</div>
+              <div class="text-[11px] text-emerald-700">-15% Trace • +100 Coin</div>
+            </button>
+            <button onclick="pickSabotageLevel('Hiểu')" class="p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-left transition">
+              <div class="text-xs font-extrabold text-amber-800">Hiểu — Cân bằng</div>
+              <div class="text-[11px] text-amber-700">-20% Trace • +150 Coin</div>
+            </button>
+            <button onclick="pickSabotageLevel('Vận dụng')" class="p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-left transition">
+              <div class="text-xs font-extrabold text-rose-800">Vận dụng — Phá khóa nhanh</div>
+              <div class="text-[11px] text-rose-700">-30% Trace • +250 Coin</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Challenge Terminal -->
+        <div id="challengeCard" class="glass-card p-4 sm:p-5 border-t-4 border-t-emerald-700">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="activeNodeBadge" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-sky-100 text-sky-900 border border-sky-200">NODE: NODE-OX1</span>
+              <span id="levelBadge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Mức: Biết</span>
+              <span id="formatBadge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">Trắc nghiệm 1 đáp án</span>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button id="scanBtn" onclick="useScanTool()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition">
+                📡 Scan (Gợi ý)
+              </button>
+              <button id="empBtn" onclick="openEmpModal()" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border border-indigo-300 transition disabled:opacity-45 disabled:cursor-not-allowed">
+                ⚡ Phá khiên (EMP 150)
+              </button>
+              <button id="trapBtn" onclick="placeTraceTrap()" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold border transition disabled:opacity-45 disabled:cursor-not-allowed">
+                🕸️ Đặt Bẫy Nhiễu
+              </button>
+              <button id="endTurnBtn" onclick="endActiveTurn()" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition">
+                Kết thúc lượt →
+              </button>
+              <button id="teacherRevealBtn" onclick="revealExplanationForTeacher()" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white transition">
+                👁 GV: Hiện giải thích
+              </button>
+              <button id="nextQBtn" onclick="loadNextQuestion()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 transition">
+                ↻ Đổi câu hỏi
+              </button>
+            </div>
+          </div>
+
+          <h3 id="questionPrompt" class="text-sm sm:text-base font-bold text-slate-900 leading-relaxed mb-3"></h3>
+          <div id="hintBox" class="hidden mb-3 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-950 font-medium"></div>
+          <div id="optionsContainer" class="space-y-2.5"></div>
+          <div id="feedbackBox" class="hidden mt-3.5 px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold border"></div>
+
+          <!-- CRYPTO BREACH STRICT 1-OF-2 POST-ANSWER ACTION BAR -->
+          <div id="cryptoActionBar" class="hidden mt-4 p-3.5 rounded-2xl bg-gradient-to-r from-sky-50 via-white to-violet-50 border-2 border-sky-200 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs sm:text-sm font-extrabold text-slate-900">
+                🎯 Chọn 1 trong 2 hành động chiến thuật (đã chọn 1 thì nút kia tự khóa):
+              </div>
+              <span id="cryptoTurnActionHint" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800"></span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button id="buyShieldActionBtn" onclick="buyShieldCrypto()" class="p-3 rounded-xl border-2 border-emerald-400 bg-emerald-50 hover:bg-emerald-100 text-left transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-emerald-50">
+                <div id="shieldActionTitle" class="text-xs sm:text-sm font-extrabold text-emerald-900">🛡️ Mua Khiên thường (150 Coin)</div>
+                <div id="shieldActionSub" class="text-[11px] text-emerald-800 mt-0.5">Chặn 1 đòn cướp trong 1 vòng rồi vỡ.</div>
+              </button>
+              <button id="hackStealActionBtn" onclick="openHackTargetModal()" class="p-3 rounded-xl border-2 border-violet-400 bg-violet-50 hover:bg-violet-100 text-left transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-violet-50">
+                <div id="hackActionTitle" class="text-xs sm:text-sm font-extrabold text-violet-900">🏴‍☠️ Hack cướp (Chọn mục tiêu)</div>
+                <div id="hackActionSub" class="text-[11px] text-violet-800 mt-0.5">Tối đa 250 Coin/lần • Mỗi đội bị cướp 1 lần/vòng.</div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SYSTEM LOG -->
+    <section class="glass-card p-4 border-l-4 border-l-slate-500">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-xs sm:text-sm font-extrabold text-slate-800 uppercase tracking-wide">Nhật Ký Chiến Thuật</h3>
+        <button onclick="clearLog()" class="text-xs font-semibold text-slate-500 hover:text-slate-800">Xóa nhật ký</button>
+      </div>
+      <div id="logList" class="space-y-1.5 max-h-36 overflow-y-auto text-xs sm:text-sm text-slate-700 pr-1"></div>
+    </section>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-xl toast-enter"></div>
+
+  <!-- TARGET SELECTOR MODAL (HACK STEAL / EMP) -->
+  <div id="targetModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-md p-5 space-y-3 border-t-4 border-t-violet-700">
+      <div class="flex items-center justify-between">
+        <h3 id="targetModalTitle" class="text-base font-extrabold text-slate-900">Chọn mục tiêu</h3>
+        <button onclick="closeTargetModal()" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 text-xs font-bold">Đóng</button>
+      </div>
+      <p id="targetModalDesc" class="text-xs text-slate-600"></p>
+      <div id="targetModalList" class="space-y-2 max-h-64 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- RULES MODAL -->
+  <div id="rulesModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-emerald-50">
+        <h2 class="text-base font-extrabold text-emerald-900">📖 Luật chơi chuẩn 4 chế độ</h2>
+        <button onclick="closeRulesModal()" class="px-3 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold">Đóng</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-3 text-xs sm:text-sm text-slate-700">
+        <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
+          <div class="font-extrabold text-sky-900">1. Crypto Breach (Đào &amp; Cướp — Luật chặt chẽ)</div>
+          <p>• <strong>Khi trả lời đúng:</strong> Biết (+100 Coin), Hiểu (+150 Coin), Vận dụng (+200 Coin). Chỉ chọn <strong>1 trong 2</strong>: <em>Mua Khiên</em> hoặc <em>Hack cướp</em> (chọn 1 sẽ khóa nút kia).</p>
+          <p>• <strong>Khiên (hiệu lực 1 vòng, tối đa 1 loại):</strong> Đúng <em>Biết</em> mở <strong>Khiên thường (150 Coin)</strong>. Đúng <em>Hiểu/Vận dụng</em> mở <strong>Khiên phản đòn (250 Coin)</strong>.</p>
+          <p>• <strong>Hack cướp (chọn mục tiêu, trần 250 Coin/lần, mỗi đội bị cướp tối đa 1 lần/vòng):</strong> Đúng <em>Biết</em> cướp 15%, đúng <em>Hiểu/Vận dụng</em> cướp 30%. Đụng Khiên thường: mất 50 Coin + 10% Trace. Đụng Khiên phản đòn: mất 10% Coin của mình (chuyển cho mục tiêu) + 15% Trace.</p>
+          <p>• <strong>Phá khiên (EMP / Khử):</strong> Tốn 150 Coin phá vỡ 1 lớp khiên đối thủ. <strong>Ngưỡng Trace:</strong> 50% Khóa Hack vòng sau • 75% Mất 1 lượt • 100% Bị loại.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-violet-50 border border-violet-200">
+          <div class="font-extrabold text-violet-900">2. Mole Hunt (Truy tìm Gián điệp)</div>
+          <p>Khởi đầu <strong>Scan: 0</strong>. Từng em bấm nút <strong>Vai</strong> xem bí mật 1 lần rồi tự khóa thành <code>🔒 Đã xem</code>. Đúng +1 Scan; đủ 2 Scan bấm <strong>Soi</strong> rồi bỏ phiếu <strong>Loại</strong>.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200">
+          <div class="font-extrabold text-indigo-900">3. Node Siege (Chiếm lõi phòng thí nghiệm)</div>
+          <p>Các đội tranh chiếm Node từ Subnet 1 → Subnet 2 → Root Core. Cho phép <strong>Đặt Bẫy Nhiễu</strong> ngay sau khi chiếm Node (có công tắc đổi luật trong Khóa GV).</p>
+        </div>
+        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200">
+          <div class="font-extrabold text-rose-900">4. Lab Sabotage (Phá bẫy quá tải)</div>
+          <p>Cá nhân chạy đua với đồng hồ (60s/120s/180s). Chạm 100% Trace hoặc hết giờ sẽ thua.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ONE-TIME SECRET ROLE MODAL -->
+  <div id="secretRoleModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-sm p-6 text-center space-y-4 border-t-4 border-t-violet-700">
+      <div class="text-xs font-extrabold uppercase tracking-wider text-violet-700">Mật khẩu cá nhân — Chỉ xem 1 lần</div>
+      <h3 id="secretRoleMemberName" class="text-lg font-extrabold text-slate-900">Thành viên</h3>
+      <div id="secretRoleBadge" class="p-4 rounded-2xl border-2 text-base font-extrabold"></div>
+      <p id="secretRoleDesc" class="text-xs text-slate-600 leading-relaxed"></p>
+      <button onclick="confirmLockSecretRole()" class="w-full py-3 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-sm font-extrabold shadow transition">
+        🔒 Đã nhớ &amp; Khóa vai
+      </button>
+    </div>
+  </div>
+
+  <!-- TEACHER ADMIN MODAL (PIN: 1234) -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="glass-card w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🔒 Khu Vực Giáo Viên (PIN: 1234)</h2>
+          <p class="text-xs text-slate-500">Nhập câu hỏi trực quan • Nhập Excel/Word mẫu rõ ràng • Cấu hình Đội/Nhóm/Node &amp; trần cướp Coin.</p>
+        </div>
+        <button onclick="closeAdminModal()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold">Đóng</button>
+      </div>
+
+      <!-- PIN GATE -->
+      <div id="pinGate" class="p-6 space-y-3 max-w-md mx-auto w-full">
+        <label class="block text-sm font-bold text-slate-800">Nhập mã PIN giáo viên:</label>
+        <div class="flex gap-2">
+          <input id="pinInput" type="password" maxlength="8" placeholder="Mặc định: 1234" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
+          <button onclick="verifyPin()" class="px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-sm font-bold">Mở khóa</button>
+        </div>
+        <p id="pinError" class="hidden text-xs font-semibold text-rose-700">Mã PIN không đúng. Mặc định là 1234.</p>
+      </div>
+
+      <!-- ADMIN WORKSPACE -->
+      <div id="adminWorkspace" class="hidden flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+          <button id="atab-quick" onclick="switchAdminTab('quick')" class="admin-tab-btn active px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-white">📋 Nhập nhanh (Bảng)</button>
+          <button id="atab-import" onclick="switchAdminTab('import')" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-white">📄 Nhập Word / Excel</button>
+          <button id="atab-config" onclick="switchAdminTab('config')" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-white">⚙️ Cấu hình Đội / Nhóm / Node</button>
+          <button id="atab-json" onclick="switchAdminTab('json')" class="admin-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-white">📦 Gói JSON</button>
+        </div>
+
+        <!-- TAB 1: VISUAL QUESTION BUILDER -->
+        <div id="apanel-quick" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-sky-50 p-3 rounded-xl border border-sky-200">
+            <div class="flex items-center gap-2 flex-wrap">
+              <label class="text-xs font-bold text-sky-900">Bộ câu hỏi:</label>
+              <select id="adminSetSelect" onchange="renderAdminQuickTable()" class="px-2.5 py-1.5 rounded-lg border border-sky-300 bg-white text-xs font-bold"></select>
+              <button onclick="createNewQuestionSet()" class="px-2.5 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold">+ Bộ mới</button>
+            </div>
+            <div id="activeSetModesBox" class="flex items-center gap-2 flex-wrap text-xs"></div>
+          </div>
+
+          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-extrabold text-slate-800 uppercase">+ Thêm câu hỏi mới (Phiếu trạm trực quan)</h4>
+              <button onclick="resetVisualBuilder()" class="text-xs font-semibold text-slate-500 hover:text-slate-800">Làm mới ô nhập</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Mức độ</label>
+                <select id="qfLevel" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold">
+                  <option value="Biết">Biết (40%)</option>
+                  <option value="Hiểu">Hiểu (30%)</option>
+                  <option value="Vận dụng">Vận dụng (30%)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Dạng câu hỏi (7 dạng)</label>
+                <select id="qfType" onchange="onVisualTypeChange()" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold">
+                  <option value="mcq">1. Trắc nghiệm 1 đáp án</option>
+                  <option value="tf4">2. Đúng/Sai 4 mệnh đề</option>
+                  <option value="multi">3. Trắc nghiệm nhiều lựa chọn</option>
+                  <option value="fill">4. Điền khuyết</option>
+                  <option value="match">5. Nối cột (A ↔ B)</option>
+                  <option value="classify">6. Phân loại vào nhóm</option>
+                  <option value="order">7. Sắp xếp đúng thứ tự</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Gợi ý khi bấm Scan</label>
+                <input id="qfHint" type="text" placeholder="Không lộ đáp án..." class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Nội dung câu hỏi</label>
+              <textarea id="qfPrompt" rows="2" placeholder="Nhập câu hỏi tại đây..." class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs"></textarea>
+            </div>
+            <div id="visualFieldsArea" class="p-3 rounded-xl bg-white border border-slate-200 space-y-2"></div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Giải thích (chỉ hiện khi trả lời ĐÚNG hoặc GV bấm xem)</label>
+              <input id="qfExplain" type="text" placeholder="Lời giải ngắn gọn..." class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs" />
+            </div>
+            <button onclick="saveVisualQuestion()" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow">✓ Lưu câu hỏi vào bộ này</button>
+          </div>
+
+          <div id="adminQuickList" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- TAB 2: EXCEL / WORD IMPORT -->
+        <div id="apanel-import" class="hidden space-y-4">
+          <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-extrabold text-amber-950">Hướng dẫn các cột trong Excel / CSV mẫu:</div>
+              <div class="flex gap-2 flex-wrap">
+                <button onclick="downloadCsvTemplate()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">⬇ Tải file mẫu Excel (.csv)</button>
+                <label class="px-3 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold cursor-pointer">
+                  📂 Mở file .CSV / .TXT
+                  <input type="file" accept=".csv,.txt" onchange="loadImportFile(event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+            <div class="overflow-x-auto bg-white rounded-xl border border-amber-200">
+              <table class="w-full text-[11px] text-left">
+                <thead class="bg-amber-100/70 text-amber-950 font-extrabold">
+                  <tr><th class="p-2">Mức độ</th><th class="p-2">Dạng</th><th class="p-2">Câu hỏi</th><th class="p-2">Phương án (cách ;)</th><th class="p-2">Đáp án đúng</th><th class="p-2">Gợi ý</th></tr>
+                </thead>
+                <tbody class="divide-y divide-amber-100 text-slate-700">
+                  <tr><td class="p-2 font-semibold">Biết</td><td class="p-2">mcq</td><td class="p-2">Nhường e là quá trình gì?</td><td class="p-2">Oxi hóa;Khử;Trung hòa;Điện li</td><td class="p-2 font-bold text-emerald-700">1</td><td class="p-2">Khử cho, o nhận</td></tr>
+                  <tr><td class="p-2 font-semibold">Hiểu</td><td class="p-2">tf4</td><td class="p-2">Xét 4 mệnh đề...</td><td class="p-2">Ý a;Ý b;Ý c;Ý d</td><td class="p-2 font-bold text-emerald-700">Đ;S;Đ;Đ</td><td class="p-2">So sánh số oxi hóa</td></tr>
+                  <tr><td class="p-2 font-semibold">Biết</td><td class="p-2">multi</td><td class="p-2">Chọn ý đúng về chất khử</td><td class="p-2">Nhường e;Tăng SOH;Nhận e;Giảm SOH</td><td class="p-2 font-bold text-emerald-700">1;2</td><td class="p-2">Chất khử cho e</td></tr>
+                  <tr><td class="p-2 font-semibold">Biết</td><td class="p-2">fill</td><td class="p-2">SOH của đơn chất?</td><td class="p-2">0;không</td><td class="p-2 font-bold text-emerald-700">0</td><td class="p-2">Trung hòa điện</td></tr>
+                  <tr><td class="p-2 font-semibold">Biết</td><td class="p-2">match</td><td class="p-2">Nối khái niệm</td><td class="p-2">A|1;B|2</td><td class="p-2 font-bold text-emerald-700">pair</td><td class="p-2">Phân biệt chất/quá trình</td></tr>
+                  <tr><td class="p-2 font-semibold">Hiểu</td><td class="p-2">classify</td><td class="p-2">Phân loại vai trò</td><td class="p-2">Na|Khử;O2|Oxi hóa</td><td class="p-2 font-bold text-emerald-700">cat</td><td class="p-2">Khả năng cho/nhận e</td></tr>
+                  <tr><td class="p-2 font-semibold">Vận dụng</td><td class="p-2">order</td><td class="p-2">Thứ tự cân bằng</td><td class="p-2">Bước 1;Bước 2;Bước 3;Bước 4</td><td class="p-2 font-bold text-emerald-700">seq</td><td class="p-2">Xác định SOH trước</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="text-[11px] text-amber-900"><strong>Mẹo Word:</strong> Dán trực tiếp dạng <code>Câu 1: ...</code>, <code>A.</code> <code>B.</code> <code>C.</code> <code>D.</code> và <code>Đáp án: A</code>.</p>
+          </div>
+          <textarea id="bulkImportArea" rows="6" placeholder="Dán nội dung từ Excel, CSV hoặc Word vào đây..." class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50"></textarea>
+          <div class="flex gap-2 flex-wrap">
+            <button onclick="parseBulkImport()" class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold">🔍 Phân tích &amp; Xem trước</button>
+            <button id="confirmBulkImportBtn" onclick="confirmBulkImport()" class="hidden px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">✓ Nhập các câu hợp lệ</button>
+          </div>
+          <div id="bulkPreviewBox" class="space-y-1.5 max-h-48 overflow-y-auto text-xs"></div>
+        </div>
+
+        <!-- TAB 3: CONFIG TEAMS / GROUPS / NODES -->
+        <div id="apanel-config" class="hidden space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-xl bg-violet-50 border border-violet-200 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-extrabold text-violet-900">Luật Đặt Bẫy Nhiễu (Node Siege)</div>
+                <div class="text-[11px] text-violet-700">Bật: đặt ngay sau khi chiếm. Tắt: đợi lượt sau.</div>
+              </div>
+              <input id="cfgImmediateTrap" type="checkbox" onchange="toggleImmediateTrapRule(this.checked)" class="w-4 h-4 accent-violet-700" checked />
+            </div>
+            <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-extrabold text-sky-900">Trần cướp tối đa (Crypto Breach)</div>
+                <div class="text-[11px] text-sky-700">Giới hạn Coin cướp mỗi lần thành công.</div>
+              </div>
+              <input id="cfgMaxStealCap" type="number" min="100" max="1000" step="50" value="250" onchange="maxStealCap = Math.max(50, parseInt(this.value,10) || 250); showToast('Trần cướp: ' + maxStealCap + ' Coin');" class="w-20 px-2 py-1 rounded-lg border border-sky-300 text-xs font-bold bg-white" />
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-extrabold text-slate-800 uppercase">Đội chơi (Crypto Breach &amp; Node Siege)</h4>
+              <button onclick="adminAddTeam()" class="px-2.5 py-1 rounded-lg bg-sky-700 text-white text-xs font-bold">+ Thêm đội</button>
+            </div>
+            <div id="adminTeamsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
+
+          <div class="p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h4 class="text-xs font-extrabold text-slate-800 uppercase">Nhóm Mole Hunt (Nhiều bàn, 4–8 HS)</h4>
+              <div class="flex gap-1.5 items-center">
+                <input id="newGroupSize" type="number" min="4" max="8" value="6" class="w-14 px-2 py-1 rounded border border-slate-300 text-xs" />
+                <input id="newGroupSpies" type="number" min="1" max="3" value="2" class="w-14 px-2 py-1 rounded border border-slate-300 text-xs" />
+                <button onclick="adminAddMoleGroup()" class="px-2.5 py-1 rounded-lg bg-violet-700 text-white text-xs font-bold">+ Thêm nhóm</button>
+              </div>
+            </div>
+            <div id="adminMoleGroupsList" class="space-y-2"></div>
+          </div>
+
+          <div class="p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-extrabold text-slate-800 uppercase">Các Node trên bản đồ mạng</h4>
+              <button onclick="adminAddNode()" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-xs font-bold">+ Thêm Node</button>
+            </div>
+            <div id="adminNodesList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: JSON PACKAGE -->
+        <div id="apanel-json" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tên bài học hiển thị</label>
+            <input id="adminTitleInput" type="text" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button onclick="restoreDefaultBank()" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">↺ Khôi phục đề mẫu Bài 15</button>
+            <button onclick="exportJsonPackage()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold">⬇ Xuất gói JSON</button>
+            <label class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold cursor-pointer">
+              ⬆ Nhập gói JSON
+              <input type="file" accept=".json" onchange="importJsonPackage(event)" class="hidden" />
+            </label>
+          </div>
+          <textarea id="adminJsonArea" rows="10" class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50"></textarea>
+          <p id="jsonValidationMsg" class="text-xs font-semibold text-slate-500"></p>
+          <button onclick="saveJsonPackage()" class="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow">✓ Lưu gói JSON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO API SOUND ENGINE
+    // =========================================================================
+    const SoundEngine = (() => {
+      let ctx = null, muted = false;
+      function ensureCtx() {
+        if (muted) return null;
+        if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+        if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+        return ctx;
+      }
+      function tone(freq, type, duration, delay = 0, gainVal = 0.08, endFreq = null) {
+        const audio = ensureCtx(); if (!audio) return;
+        const now = audio.currentTime + delay, osc = audio.createOscillator(), gain = audio.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+        gain.gain.setValueAtTime(0.0001, now); gain.gain.linearRampToValueAtTime(gainVal, now + 0.015); gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain); gain.connect(audio.destination); osc.start(now); osc.stop(now + duration + 0.02);
+      }
+      return {
+        click: () => tone(640, 'triangle', 0.06, 0, 0.05, 880),
+        correct: () => { tone(523.25, 'triangle', 0.12, 0, 0.08); tone(659.25, 'triangle', 0.12, 0.09, 0.08); tone(783.99, 'triangle', 0.2, 0.18, 0.09); },
+        wrong: () => { tone(220, 'sawtooth', 0.16, 0, 0.07, 145); tone(175, 'sawtooth', 0.2, 0.14, 0.07, 120); },
+        hack: () => { tone(300, 'sawtooth', 0.18, 0, 0.05, 960); tone(960, 'square', 0.12, 0.16, 0.04, 1260); },
+        emp: () => { tone(1100, 'sawtooth', 0.22, 0, 0.07, 180); tone(420, 'square', 0.18, 0.14, 0.05, 95); },
+        shield: () => { tone(440, 'sine', 0.16, 0, 0.07, 660); tone(660, 'sine', 0.22, 0.1, 0.06, 880); },
+        scan: () => { tone(900, 'sine', 0.12, 0, 0.06, 1360); tone(1360, 'sine', 0.16, 0.11, 0.05, 940); },
+        trap: () => { tone(280, 'square', 0.1, 0, 0.05, 190); tone(210, 'square', 0.14, 0.09, 0.05, 140); },
+        tick: () => tone(880, 'square', 0.06, 0, 0.04, 760),
+        victory: () => { tone(523.25, 'triangle', 0.14, 0, 0.09); tone(659.25, 'triangle', 0.14, 0.12, 0.09); tone(783.99, 'triangle', 0.14, 0.24, 0.09); tone(1046.5, 'triangle', 0.34, 0.36, 0.1); },
+        setMuted(v) { muted = v; }, isMuted() { return muted; }
+      };
+    })();
+    function toggleMute() {
+      const next = !SoundEngine.isMuted(); SoundEngine.setMuted(next);
+      document.getElementById('soundIcon').textContent = next ? '🔇' : '🔊';
+      document.getElementById('soundLabel').textContent = next ? 'Âm thanh: Tắt' : 'Âm thanh: Bật';
+      if (!next) SoundEngine.click();
+    }
+
+    // =========================================================================
+    // 2. DEFAULT 12-QUESTION BANK — BÀI 15 (7 TYPES, BIẾT 40% / HIỂU 30% / VD 30%)
+    // =========================================================================
+    const DEFAULT_LESSON_TITLE = 'Bài 15: Phản ứng oxi hóa – khử (Hóa học 10 - KNTT)';
+    function buildDefaultSets() {
+      return [{
+        id: 'SET-1',
+        name: 'Bài 15 — Bộ chuẩn (12 câu, đủ 7 dạng)',
+        modes: ['crypto', 'mole', 'siege', 'sabotage'],
+        questions: [
+          { id: 'Q1', level: 'Biết', type: 'mcq', prompt: 'NODE-OX1: Quá trình làm tăng số oxi hóa của một nguyên tố (do nhường electron) được gọi là:', hint: 'Xét sự dịch chuyển electron rời khỏi nguyên tử hoặc ion.', options: ['Quá trình oxi hóa', 'Quá trình khử', 'Quá trình trung hòa', 'Quá trình điện li'], answer: 0, explain: 'Nhường electron làm tăng số oxi hóa là quá trình oxi hóa.' },
+          { id: 'Q2', level: 'Biết', type: 'fill', prompt: 'SIG-EQ2: Tổng số oxi hóa của tất cả các nguyên tử trong một phân tử trung hòa điện luôn bằng bao nhiêu?', hint: 'Phân tử trung hòa không mang điện tích dư.', options: ['0', 'không', 'zero'], answer: '0', explain: 'Tổng số oxi hóa trong phân tử trung hòa luôn bằng 0.' },
+          { id: 'Q3', level: 'Biết', type: 'multi', prompt: 'NODE-OX3: Chọn TẤT CẢ các đặc điểm đúng về chất khử trong phản ứng oxi hóa – khử:', hint: 'Có đúng 2 phát biểu mô tả vai trò cho electron.', options: ['Là chất nhường electron', 'Số oxi hóa tăng lên sau phản ứng', 'Là chất nhận electron', 'Số oxi hóa giảm xuống sau phản ứng'], answers: [0, 1], explain: 'Chất khử nhường electron và có số oxi hóa tăng lên.' },
+          { id: 'Q4', level: 'Biết', type: 'match', prompt: 'NODE-OX4: Nối đúng mỗi khái niệm ở cột trái với mô tả tương ứng ở cột phải:', hint: 'Phân biệt rõ tên "chất" và tên "quá trình".', left: ['Chất oxi hóa', 'Chất khử', 'Quá trình khử', 'Đơn chất'], right: ['Nhận electron', 'Nhường electron', 'Làm giảm số oxi hóa', 'Số oxi hóa bằng 0'], pairs: [0, 1, 2, 3], explain: 'Chất oxi hóa nhận e; chất khử nhường e; quá trình khử làm giảm số oxi hóa; đơn chất có số oxi hóa 0.' },
+          { id: 'Q5', level: 'Biết', type: 'mcq', prompt: 'NODE-OX5: Trong hợp chất, nguyên tố fluorine (F) luôn có số oxi hóa bằng:', hint: 'Nguyên tố có độ âm điện lớn nhất bảng tuần hoàn.', options: ['+1', '0', '-1', '-2'], answer: 2, explain: 'Trong mọi hợp chất, F luôn có số oxi hóa -1.' },
+          { id: 'Q6', level: 'Hiểu', type: 'tf4', prompt: 'FIREWALL-TF5: Xét phản ứng giữa khí halogen màu vàng lục và dung dịch kiềm loãng ở nhiệt độ thường tạo nước Javel. Chọn Đúng/Sai:', hint: 'Xét sự thay đổi số oxi hóa từ 0 sang -1 và +1 của halogen.', statements: ['a) Đây là phản ứng có sự thay đổi số oxi hóa.', 'b) Nguyên tố halogen chỉ đóng vai trò chất khử.', 'c) Trong muối có chứa oxygen, số oxi hóa của halogen là +1.', 'd) Phản ứng thuộc loại tự oxi hóa – tự khử.'], answers: [true, false, true, true], explain: 'Halogen (0) vừa tăng lên +1 vừa giảm xuống -1 nên đóng cả 2 vai trò.' },
+          { id: 'Q7', level: 'Hiểu', type: 'classify', prompt: 'SIG-CL7: Phân loại các tiểu phân/đơn chất sau vào đúng vai trò thường gặp:', hint: 'Dựa vào khả năng nhường/nhận electron cực đại hoặc trung gian.', categories: ['Thường là chất khử', 'Thường là chất oxi hóa', 'Vừa khử vừa oxi hóa'], items: [{ text: 'Kim loại Na', cat: 0 }, { text: 'Khí O₂', cat: 1 }, { text: 'Khí SO₂', cat: 2 }, { text: 'Kim loại Mg', cat: 0 }], explain: 'Kim loại kiềm/kiềm thổ thường là chất khử; O₂ thường là chất oxi hóa; SO₂ (S⁺⁴) có cả tính khử và oxi hóa.' },
+          { id: 'Q8', level: 'Hiểu', type: 'mcq', prompt: 'SIG-EQ8: Trong ion Cr₂O₇²⁻, số oxi hóa của nguyên tử chromium là bao nhiêu?', hint: 'Lập phương trình: 2x + 7×(-2) = -2.', options: ['+3', '+4', '+6', '+7'], answer: 2, explain: '2x - 14 = -2 ⇒ x = +6.' },
+          { id: 'Q9', level: 'Hiểu', type: 'multi', prompt: 'SIG-EQ9: Chọn TẤT CẢ các phản ứng thuộc loại phản ứng oxi hóa – khử:', hint: 'Kiểm tra phản ứng nào có ít nhất 1 nguyên tố đổi số oxi hóa.', options: ['2H₂ + O₂ → 2H₂O', 'CaCO₃ → CaO + CO₂', 'Fe + 2HCl → FeCl₂ + H₂', 'NaOH + HCl → NaCl + H₂O'], answers: [0, 2], explain: 'Các phản ứng có đơn chất tham gia/tạo thành luôn có sự đổi số oxi hóa.' },
+          { id: 'Q10', level: 'Vận dụng', type: 'order', prompt: 'CORE-OR10: Sắp xếp đúng thứ tự 4 bước cân bằng phản ứng oxi hóa – khử theo phương pháp thăng bằng electron:', hint: 'Phải biết nguyên tố nào đổi số oxi hóa trước khi viết bán phản ứng.', items: ['Xác định số oxi hóa của các nguyên tố có sự thay đổi', 'Viết quá trình oxi hóa và quá trình khử', 'Tìm hệ số thích hợp sao cho tổng e nhường = tổng e nhận', 'Đặt hệ số vào phương trình và kiểm tra cân bằng'], explain: 'Trình tự chuẩn: xác định SOH → viết quá trình → tìm hệ số thăng bằng e → đặt và kiểm tra.' },
+          { id: 'Q11', level: 'Vận dụng', type: 'tf4', prompt: 'CORE-TF11: Xét phản ứng giữa ion sắt(II) và chất oxi hóa màu tím trong môi trường acid loãng (sản phẩm khử có SOH +2). Chọn Đúng/Sai:', hint: 'Sắt tăng 1 bậc; mangan giảm 5 bậc.', statements: ['a) Ion sắt(II) đóng vai trò chất khử.', 'b) Mỗi mol ion tím nhận 5 mol electron.', 'c) Tỉ lệ mol giữa chất khử và chất oxi hóa là 1 : 5.', 'd) Phản ứng dùng được để chuẩn độ dung dịch sắt(II).'], answers: [true, true, false, true], explain: 'Tỉ lệ mol chất khử : chất oxi hóa là 5 : 1 (mệnh đề c sai).' },
+          { id: 'Q12', level: 'Vận dụng', type: 'fill', prompt: 'CORE-RX8: Cân bằng phản ứng giữa Cu và HNO₃ đặc nóng (tạo khí NO₂). Nhập hệ số cân bằng tối giản của HNO₃:', hint: 'Cu (0 → +2) nhường 2e; N (+5 → +4) nhận 1e; nhớ cộng phần N tạo muối.', options: ['4', 'bốn'], answer: '4', explain: 'Cu + 4HNO₃ → Cu(NO₃)₂ + 2NO₂ + 2H₂O ⇒ hệ số HNO₃ là 4.' }
+        ]
+      }];
+    }
+
+    // =========================================================================
+    // 3. STATE & CRYPTO BREACH FINALIZED RULES
+    // =========================================================================
+    const ADMIN_PIN = '1234';
+    const MODE_LABELS = { crypto: 'Crypto Breach', mole: 'Mole Hunt', siege: 'Node Siege', sabotage: 'Lab Sabotage' };
+    const TYPE_LABELS = { mcq: 'Trắc nghiệm 1 đáp án', tf4: 'Đúng/Sai (4 mệnh đề)', multi: 'Nhiều lựa chọn', fill: 'Điền khuyết', match: 'Nối cột', classify: 'Phân loại', order: 'Sắp xếp thứ tự' };
+    const COLOR_PALETTE = ['#0369a1', '#15803d', '#b45309', '#b91c1c', '#6d28d9', '#0f766e', '#be185d', '#4338ca'];
+
+    let lessonTitle = DEFAULT_LESSON_TITLE;
+    let questionSets = buildDefaultSets();
+    let adminSelectedSetId = 'SET-1';
+    let parsedBulkPreview = [];
+
+    let immediateTrapEnabled = true;
+    let maxStealCap = 250;
+    let mode = 'crypto';
+    let roundNumber = 1;
+    let soloTrace = 0;
+
+    let sabotageDuration = 120, secondsLeft = 120, timerPaused = false, timerId = null;
+
+    function makeTeam(id, name, color) {
+      return {
+        id, name, color, coin: 200, trace: 0,
+        shield: null, // null | { type: 'normal' | 'reflect', expiresRound: number }
+        robbedThisRound: false,
+        hackLockedNextRound: false,
+        skipNextTurn: false,
+        eliminated: false
+      };
+    }
+    let teams = [
+      makeTeam('T1', 'Đội Alpha', '#0369a1'),
+      makeTeam('T2', 'Đội Beta', '#15803d'),
+      makeTeam('T3', 'Đội Gamma', '#b45309'),
+      makeTeam('T4', 'Đội Delta', '#b91c1c')
+    ];
+    let currentTurn = 0;
+    let lastCapturedNodeId = null;
+
+    // Crypto Breach 1-of-2 action state for current turn
+    let cryptoActionPending = false;
+    let cryptoActionLevel = null;
+    let cryptoActionDone = false;
+
+    let moleGroups = [], activeMoleGroupIdx = 0, pendingSecretMemberId = null;
+    function createMoleGroup(name, size = 6, spyCount = 2) {
+      const clampedSize = Math.max(4, Math.min(8, size)), clampedSpies = Math.max(1, Math.min(clampedSize - 2, spyCount));
+      const spySet = new Set(); while (spySet.size < clampedSpies) spySet.add(Math.floor(Math.random() * clampedSize));
+      const members = Array.from({ length: clampedSize }, (_, i) => ({ id: `${name}-M${i + 1}-${Math.random().toString(36).slice(2, 6)}`, name: `Thành viên ${i + 1}`, isSpy: spySet.has(i), roleViewed: false, scanned: false, ejected: false }));
+      return { id: 'G-' + Math.random().toString(36).slice(2, 7), name, size: clampedSize, spyCount: clampedSpies, scanPoints: 0, gameOver: false, members };
+    }
+    function initMoleGroups() { moleGroups = [createMoleGroup('Nhóm 1', 6, 2)]; activeMoleGroupIdx = 0; }
+    function currentMoleGroup() { return moleGroups[activeMoleGroupIdx] || moleGroups[0]; }
+
+    let soloCoin = 0, soloCombo = 0, soloOver = false;
+
+    const INITIAL_NODES = [
+      { id: 'NODE-01', code: 'NODE-OX1', subnet: 1, x: 115, y: 95, level: 'Biết', breached: false, ownerIdx: null, trap: false },
+      { id: 'NODE-02', code: 'SIG-EQ2', subnet: 1, x: 115, y: 235, level: 'Biết', breached: false, ownerIdx: null, trap: false },
+      { id: 'NODE-03', code: 'SIG-CL7', subnet: 2, x: 350, y: 82, level: 'Hiểu', breached: false, ownerIdx: null, trap: false },
+      { id: 'NODE-04', code: 'FIREWALL-TF5', subnet: 2, x: 350, y: 248, level: 'Hiểu', breached: false, ownerIdx: null, trap: false },
+      { id: 'NODE-05', code: 'CORE-OR10', subnet: 3, x: 600, y: 115, level: 'Vận dụng', breached: false, ownerIdx: null, trap: false },
+      { id: 'NODE-06', code: 'CORE-RX8', subnet: 3, x: 710, y: 220, level: 'Vận dụng', breached: false, ownerIdx: null, trap: false }
+    ];
+    let nodes = JSON.parse(JSON.stringify(INITIAL_NODES));
+    let activeNodeId = 'NODE-01', currentQuestion = null, hintsUsed = {};
+    let tfDraft = [null, null, null, null], multiDraft = new Set(), matchDraft = [], matchRightOrder = [], classifyDraft = [], orderDraft = [];
+
+    function getQuestionsForMode(m) {
+      const pool = []; questionSets.forEach((s) => { if (Array.isArray(s.modes) && s.modes.includes(m)) pool.push(...s.questions); });
+      if (pool.length === 0) questionSets.forEach((s) => pool.push(...s.questions)); return pool;
+    }
+    function pickQuestion(preferredLevel = null) {
+      const pool = getQuestionsForMode(mode); if (pool.length === 0) return null;
+      const filtered = preferredLevel ? pool.filter((q) => q.level === preferredLevel) : pool;
+      const src = filtered.length > 0 ? filtered : pool; return src[Math.floor(Math.random() * src.length)];
+    }
+    function prepareQuestionDraft(q) {
+      if (!q) return; tfDraft = [null, null, null, null]; multiDraft = new Set();
+      if (q.type === 'match') { matchDraft = q.left.map(() => ''); matchRightOrder = [...q.right].sort(() => Math.random() - 0.5); }
+      if (q.type === 'classify') classifyDraft = q.items.map(() => null);
+      if (q.type === 'order') orderDraft = q.items.map((text, origIdx) => ({ text, origIdx })).sort(() => Math.random() - 0.5);
+    }
+
+    // =========================================================================
+    // 4. THREE.JS 3D REACTOR (+ 2D FALLBACK)
+    // =========================================================================
+    const Reactor3D = (() => {
+      let scene, camera, renderer, coreMesh, ring1, ring2, shieldMesh, shockRing;
+      let electrons = [], pulseScale = 1, shockScale = 0.01, shockOpacity = 0, shieldActive = false, useFallback = false, ctx2d = null;
+      function init() {
+        const canvas = document.getElementById('reactorCanvas'), container = document.getElementById('reactorContainer');
+        const w = container.clientWidth || 340, h = container.clientHeight || 220;
+        try {
+          if (!window.THREE) throw new Error('No THREE');
+          renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); renderer.setSize(w, h, false); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100); camera.position.set(0, 0.7, 6.4);
+          scene.add(new THREE.AmbientLight(0xffffff, 1.1)); const dir = new THREE.DirectionalLight(0x38bdf8, 1.35); dir.position.set(4, 5, 6); scene.add(dir);
+          coreMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.12, 1), new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.25, metalness: 0.3 })); scene.add(coreMesh);
+          ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.045, 12, 64), new THREE.MeshBasicMaterial({ color: 0x6d28d9 })); ring1.rotation.x = Math.PI / 3; scene.add(ring1);
+          ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.035, 12, 64), new THREE.MeshBasicMaterial({ color: 0x15803d })); ring2.rotation.y = Math.PI / 4; scene.add(ring2);
+          shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(2.38, 22, 22), new THREE.MeshBasicMaterial({ color: 0x15803d, transparent: true, opacity: 0, wireframe: true })); scene.add(shieldMesh);
+          shockRing = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.32, 36), new THREE.MeshBasicMaterial({ color: 0x0369a1, transparent: true, opacity: 0, side: THREE.DoubleSide })); scene.add(shockRing);
+          const eGeo = new THREE.SphereGeometry(0.13, 12, 12);
+          for (let i = 0; i < 6; i++) { const eMesh = new THREE.Mesh(eGeo, new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xd97706 : 0x0369a1 })); scene.add(eMesh); electrons.push({ mesh: eMesh, offset: (i * Math.PI * 2) / 6, radius: 1.75 + (i % 2) * 0.3, speed: 1.5 + (i % 3) * 0.35 }); }
+        } catch { useFallback = true; canvas.width = w; canvas.height = h; ctx2d = canvas.getContext('2d'); }
+        window.addEventListener('resize', resize); animate();
+      }
+      function resize() {
+        const canvas = document.getElementById('reactorCanvas'), container = document.getElementById('reactorContainer'); if (!canvas || !container) return;
+        const w = container.clientWidth || 340, h = container.clientHeight || 220;
+        if (useFallback && ctx2d) { canvas.width = w; canvas.height = h; } else if (renderer && camera) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h, false); }
+      }
+      function activeTrace() { return mode === 'crypto' ? (teams[currentTurn]?.trace || 0) : soloTrace; }
+      function triggerPulse(kind) {
+        pulseScale = kind === 'alarm' ? 1.42 : 1.28; shockScale = 0.85; shockOpacity = 0.85;
+        const hex = kind === 'success' ? 0x15803d : kind === 'alarm' ? 0xb91c1c : kind === 'steal' ? 0x6d28d9 : 0x0369a1;
+        if (coreMesh) { coreMesh.material.color.setHex(hex); setTimeout(() => { if (coreMesh) coreMesh.material.color.setHex(activeTrace() >= 75 ? 0xb91c1c : 0x0369a1); }, 650); }
+        if (shockRing) shockRing.material.color.setHex(hex);
+        if (kind === 'alarm') { const box = document.getElementById('reactorContainer'); box.classList.remove('shake-flash'); void box.offsetWidth; box.classList.add('shake-flash'); }
+      }
+      function setShield(active, isReflect = false) { shieldActive = active; if (shieldMesh) { shieldMesh.material.opacity = active ? 0.36 : 0; shieldMesh.material.color.setHex(isReflect ? 0x6d28d9 : 0x15803d); } }
+      function animate() {
+        requestAnimationFrame(animate); pulseScale += (1 - pulseScale) * 0.08;
+        if (shockOpacity > 0.01) { shockScale += 0.07; shockOpacity *= 0.92; } else shockOpacity = 0;
+        if (useFallback && ctx2d) { const w = ctx2d.canvas.width, h = ctx2d.canvas.height; ctx2d.clearRect(0, 0, w, h); ctx2d.beginPath(); ctx2d.arc(w / 2, h / 2, Math.min(w, h) * 0.22 * pulseScale, 0, Math.PI * 2); ctx2d.fillStyle = activeTrace() >= 75 ? '#b91c1c' : '#0369a1'; ctx2d.fill(); return; }
+        if (!renderer || !scene || !camera) return;
+        const t = performance.now() * 0.001; coreMesh.rotation.y += 0.015; coreMesh.rotation.x += 0.008; coreMesh.scale.setScalar(pulseScale);
+        ring1.rotation.z += 0.018; ring2.rotation.x -= 0.014; if (shieldActive) shieldMesh.rotation.y -= 0.014;
+        if (shockRing) { shockRing.scale.setScalar(shockScale); shockRing.material.opacity = shockOpacity; }
+        electrons.forEach((el) => { const a = t * el.speed + el.offset; el.mesh.position.set(Math.cos(a) * el.radius, Math.sin(a * 1.3) * 0.65, Math.sin(a) * el.radius); });
+        renderer.render(scene, camera);
+      }
+      return { init, triggerPulse, setShield };
+    })();
+
+    // =========================================================================
+    // 5. DRAGGABLE SVG NETWORK MAP
+    // =========================================================================
+    let draggingNodeId = null, dragMoved = false;
+    function buildLinks() {
+      const links = []; for (let i = 0; i < nodes.length - 1; i++) { links.push([nodes[i].id, nodes[i + 1].id]); if (i + 2 < nodes.length && nodes[i].subnet < nodes[i + 2].subnet) links.push([nodes[i].id, nodes[i + 2].id]); }
+      return links;
+    }
+    function renderNetworkMap() {
+      const linksLayer = document.getElementById('linksLayer'), nodesLayer = document.getElementById('nodesLayer');
+      linksLayer.innerHTML = ''; nodesLayer.innerHTML = '';
+      buildLinks().forEach(([aId, bId]) => {
+        const a = nodes.find((n) => n.id === aId), b = nodes.find((n) => n.id === bId); if (!a || !b) return;
+        const secured = (a.breached && b.breached) || (a.ownerIdx !== null && a.ownerIdx === b.ownerIdx);
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', a.x); line.setAttribute('y1', a.y); line.setAttribute('x2', b.x); line.setAttribute('y2', b.y);
+        line.setAttribute('stroke', secured ? '#15803d' : '#7dd3fc'); line.setAttribute('stroke-width', secured ? '3.5' : '2.2'); line.setAttribute('stroke-dasharray', secured ? 'none' : '6 5');
+        linksLayer.appendChild(line);
+      });
+      nodes.forEach((n, idx) => {
+        const isSelected = n.id === activeNodeId, ownerTeam = n.ownerIdx !== null ? teams[n.ownerIdx] : null;
+        const strokeColor = mode === 'siege' && ownerTeam ? ownerTeam.color : n.breached ? '#15803d' : n.level === 'Vận dụng' ? '#b91c1c' : n.level === 'Hiểu' ? '#b45309' : '#0369a1';
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'node-group'); g.setAttribute('transform', `translate(${n.x}, ${n.y})`);
+        if (isSelected) { const pulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); pulse.setAttribute('r', '31'); pulse.setAttribute('fill', 'none'); pulse.setAttribute('stroke', strokeColor); pulse.setAttribute('stroke-width', '2.5'); pulse.setAttribute('class', 'pulse-ring'); g.appendChild(pulse); }
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); circle.setAttribute('r', isSelected ? '27' : '24'); circle.setAttribute('fill', mode === 'siege' && ownerTeam ? '#fff' : n.breached ? '#f0fdf4' : '#fff'); circle.setAttribute('stroke', strokeColor); circle.setAttribute('stroke-width', isSelected ? '4.2' : '2.8'); g.appendChild(circle);
+        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'text'); icon.setAttribute('text-anchor', 'middle'); icon.setAttribute('dy', '5'); icon.setAttribute('font-size', '12'); icon.setAttribute('font-weight', '800'); icon.setAttribute('fill', strokeColor); icon.textContent = mode === 'siege' && ownerTeam ? (n.trap ? '🕸' : '⚑') + (n.ownerIdx + 1) : (n.breached ? '✓' : 'N' + (idx + 1)); g.appendChild(icon);
+        const label = document.createElementNS('http://www.w3.org/2000/svg', 'text'); label.setAttribute('text-anchor', 'middle'); label.setAttribute('dy', '42'); label.setAttribute('font-size', '10.5'); label.setAttribute('font-weight', '700'); label.setAttribute('fill', '#0f2438'); label.textContent = n.code; g.appendChild(label);
+        g.addEventListener('pointerdown', (e) => { e.preventDefault(); draggingNodeId = n.id; dragMoved = false; g.setPointerCapture(e.pointerId); });
+        g.addEventListener('pointermove', (e) => {
+          if (draggingNodeId !== n.id) return;
+          const rect = document.getElementById('networkSvg').getBoundingClientRect();
+          const nx = Math.max(48, Math.min(772, ((e.clientX - rect.left) * 820) / rect.width)), ny = Math.max(48, Math.min(284, ((e.clientY - rect.top) * 330) / rect.height));
+          if (Math.hypot(nx - n.x, ny - n.y) > 4) dragMoved = true; n.x = nx; n.y = ny; renderNetworkMap();
+        });
+        const finishDrag = () => { if (draggingNodeId === n.id) { draggingNodeId = null; if (!dragMoved) selectNode(n.id); } };
+        g.addEventListener('pointerup', finishDrag); g.addEventListener('pointercancel', finishDrag);
+        nodesLayer.appendChild(g);
+      });
+      const done = mode === 'siege' ? nodes.filter((n) => n.ownerIdx !== null).length : nodes.filter((n) => n.breached).length;
+      document.getElementById('breachProgressText').textContent = `${done} / ${nodes.length} Node`;
+    }
+    function resetNodePositions() { SoundEngine.click(); nodes.forEach((n, idx) => { const col = idx % 3, row = Math.floor(idx / 3); n.x = 125 + col * 270 + (row % 2 === 1 ? 55 : 0); n.y = 95 + row * 125; }); renderNetworkMap(); showToast('Đã căn lại sơ đồ mạng.'); }
+
+    // =========================================================================
+    // 6. MODE SWITCHING, BANNER & ROSTER
+    // =========================================================================
+    function switchMode(next) {
+      mode = next; SoundEngine.click();
+      ['crypto', 'mole', 'siege', 'sabotage'].forEach((m) => {
+        const el = document.getElementById('tab-' + m); el.classList.remove('active-sky', 'active-violet', 'active-rose');
+        if (m === mode) el.classList.add(m === 'crypto' ? 'active-sky' : m === 'sabotage' ? 'active-rose' : 'active-violet');
+      });
+      document.getElementById('sabotageTimerControls').classList.toggle('hidden', mode !== 'sabotage');
+      document.getElementById('sabotageChoices').classList.toggle('hidden', mode !== 'sabotage');
+      document.getElementById('empBtn').classList.toggle('hidden', mode !== 'crypto');
+      document.getElementById('trapBtn').classList.toggle('hidden', mode !== 'siege');
+      document.getElementById('endTurnBtn').classList.toggle('hidden', mode !== 'crypto' && mode !== 'siege');
+      document.getElementById('moleGroupBar').classList.toggle('hidden', mode !== 'mole');
+      document.getElementById('cryptoActionBar').classList.add('hidden');
+      document.getElementById('teacherRevealBtn').classList.add('hidden');
+      cryptoActionPending = false; cryptoActionDone = false; lastCapturedNodeId = null;
+      currentQuestion = pickQuestion(); prepareQuestionDraft(currentQuestion);
+      renderModeBanner(); renderRoster(); renderNetworkMap(); renderChallenge(); syncReactorHud();
+    }
+
+    function renderModeBanner() {
+      const b = document.getElementById('modeBanner');
+      if (mode === 'crypto') {
+        const t = teams[currentTurn] || teams[0];
+        b.className = 'mode-panel glass-card p-4 border-l-4 border-l-sky-700 bg-gradient-to-r from-white to-sky-50/70';
+        b.innerHTML = `<div class="flex flex-wrap justify-between items-center gap-2"><div><span class="text-xs font-extrabold uppercase text-sky-900">1. Crypto Breach — Luật chặt chẽ (Khiên • Cướp • EMP • Trace)</span><p class="text-xs sm:text-sm text-slate-700 mt-0.5">Đúng: chọn <strong>1 trong 2</strong> (<em>Mua Khiên</em> hoặc <em>Hack cướp</em>). EMP phá khiên: <strong>150 Coin</strong>. Trace 50% khóa Hack • 75% mất lượt • 100% loại.</p></div><span class="px-3 py-1 rounded-xl text-xs font-bold text-white" style="background:${t.color}">Lượt: ${t.name}</span></div>`;
+      } else if (mode === 'mole') {
+        const g = currentMoleGroup();
+        b.className = 'mode-panel glass-card p-4 border-l-4 border-l-violet-700 bg-gradient-to-r from-white to-violet-50/70';
+        b.innerHTML = `<div class="flex flex-wrap justify-between items-center gap-2"><div><span class="text-xs font-extrabold uppercase text-violet-900">2. Mole Hunt — Truy tìm Gián điệp (${g.name})</span><p class="text-xs sm:text-sm text-slate-700 mt-0.5">${g.size} thành viên (${g.size - g.spyCount} Chuyên gia &amp; ${g.spyCount} Gián điệp). Nút <strong>Vai</strong> xem 1 lần rồi khóa. Đúng +1 Scan.</p></div><span class="px-3 py-1 rounded-xl text-xs font-extrabold bg-violet-100 text-violet-900 border border-violet-300">Scan: ${g.scanPoints}</span></div>`;
+      } else if (mode === 'siege') {
+        const t = teams[currentTurn] || teams[0];
+        b.className = 'mode-panel glass-card p-4 border-l-4 border-l-violet-700 bg-gradient-to-r from-white to-indigo-50/70';
+        b.innerHTML = `<div class="flex flex-wrap justify-between items-center gap-2"><div><span class="text-xs font-extrabold uppercase text-violet-900">3. Node Siege — Chiếm lõi phòng thí nghiệm</span><p class="text-xs sm:text-sm text-slate-700 mt-0.5">${teams.length} đội tranh giành ${nodes.length} Node. Luật bẫy: <strong>${immediateTrapEnabled ? 'Đặt ngay sau khi chiếm' : 'Đợi lượt sau'}</strong>.</p></div><span class="px-3 py-1 rounded-xl text-xs font-bold text-white" style="background:${t.color}">Lượt: ${t.name}</span></div>`;
+      } else {
+        b.className = 'mode-panel glass-card p-4 border-l-4 border-l-rose-700 bg-gradient-to-r from-white to-rose-50/70';
+        b.innerHTML = `<div class="flex flex-wrap justify-between items-center gap-2"><div><span class="text-xs font-extrabold uppercase text-rose-900">4. Lab Sabotage — Phá bẫy quá tải</span><p class="text-xs sm:text-sm text-slate-700 mt-0.5">Chọn độ khó <strong>Biết / Hiểu / Vận dụng</strong> để hạ nhiệt Trace trước khi chạm 100% hoặc hết giờ.</p></div><span class="px-3 py-1 rounded-xl text-xs font-bold bg-rose-100 text-rose-900">Coin: ${soloCoin} • Combo: ${soloCombo}x</span></div>`;
+      }
+      document.getElementById('roundBadge').textContent = roundNumber;
+    }
+
+    function renderRoster() {
+      const title = document.getElementById('rosterTitle'), box = document.getElementById('rosterContainer'), groupBar = document.getElementById('moleGroupBar');
+      box.innerHTML = '';
+      if (mode === 'crypto') {
+        title.textContent = 'Bảng Xếp Hạng ChemCoin (Vòng ' + roundNumber + ')';
+        const ranked = teams.map((t, idx) => ({ ...t, idx })).sort((a, b) => (a.eliminated === b.eliminated ? b.coin - a.coin : a.eliminated ? 1 : -1));
+        const max = Math.max(100, ...ranked.map((t) => t.coin));
+        const medals = ['🥇', '🥈', '🥉'];
+        ranked.forEach((t, pos) => {
+          const isTurn = t.idx === currentTurn && !t.eliminated;
+          const pct = Math.max(6, Math.round((t.coin / max) * 100));
+          const badges = [];
+          if (t.eliminated) badges.push('<span class="px-1.5 py-0.5 rounded bg-rose-200 text-rose-900 text-[10px] font-extrabold">☠️ Bị loại</span>');
+          if (t.shield) badges.push(t.shield.type === 'reflect' ? '<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-900 text-[10px] font-extrabold">🟣 Khiên phản đòn</span>' : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">🛡️ Khiên thường</span>');
+          if (t.robbedThisRound && !t.eliminated) badges.push('<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold">Đã bị cướp vòng này</span>');
+          if (t.hackLockedNextRound && !t.eliminated) badges.push('<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-extrabold">🔒 Khóa Hack</span>');
+          if (t.skipNextTurn && !t.eliminated) badges.push('<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold">⛔ Mất lượt</span>');
+
+          const el = document.createElement('div');
+          el.className = `p-3 rounded-xl border ${t.eliminated ? 'bg-slate-100 border-slate-300 opacity-65' : isTurn ? 'bg-sky-50 border-sky-500 ring-2 ring-sky-200' : 'bg-white border-slate-200'}`;
+          el.innerHTML = `
+            <div class="flex justify-between items-center mb-1 gap-2">
+              <div class="flex items-center gap-1.5 min-w-0"><span>${t.eliminated ? '☠️' : (medals[pos] || pos + 1)}</span><span class="text-xs sm:text-sm font-bold truncate">${t.name}</span></div>
+              <span class="text-xs sm:text-sm font-extrabold text-sky-900 shrink-0">${t.coin} Coin</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mb-1.5"><div class="bar-fill h-full rounded-full" style="width:${pct}%;background:${t.color}"></div></div>
+            <div class="flex items-center justify-between text-[10px] font-bold text-slate-600 mb-1">
+              <span>Trace đội: <strong class="${t.trace >= 75 ? 'text-rose-700' : t.trace >= 50 ? 'text-amber-700' : 'text-emerald-700'}">${t.trace}%</strong></span>
+              <div class="w-24 h-1.5 bg-slate-200 rounded-full overflow-hidden"><div class="bar-fill h-full ${t.trace >= 75 ? 'bg-rose-600' : t.trace >= 50 ? 'bg-amber-500' : 'bg-emerald-600'}" style="width:${Math.min(100, t.trace)}%"></div></div>
+            </div>
+            ${badges.length ? `<div class="flex flex-wrap gap-1 mt-1">${badges.join('')}</div>` : ''}
+          `;
+          box.appendChild(el);
+        });
+      } else if (mode === 'siege') {
+        title.textContent = 'Tỉ Lệ Kiểm Soát Mạng (%)';
+        teams.forEach((t, idx) => {
+          const owned = nodes.filter((n) => n.ownerIdx === idx).length, pct = nodes.length ? Math.round((owned / nodes.length) * 100) : 0;
+          const el = document.createElement('div');
+          el.className = `p-3 rounded-xl border ${idx === currentTurn ? 'ring-2 ring-violet-300 border-violet-400 bg-violet-50/60' : 'bg-white border-slate-200'}`;
+          el.innerHTML = `<div class="flex justify-between items-center mb-1.5"><span class="text-xs sm:text-sm font-bold flex items-center gap-2"><span class="w-3 h-3 rounded-full inline-block" style="background:${t.color}"></span>${t.name}</span><span class="text-xs font-extrabold" style="color:${t.color}">${owned}/${nodes.length} Node (${pct}%)</span></div><div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="bar-fill h-full rounded-full" style="width:${pct}%;background:${t.color}"></div></div>`;
+          box.appendChild(el);
+        });
+      } else if (mode === 'mole') {
+        const g = currentMoleGroup(); title.textContent = `Phòng Điều Tra (${g.spyCount} Gián điệp)`;
+        groupBar.innerHTML = '';
+        moleGroups.forEach((grp, idx) => {
+          const btn = document.createElement('button'); btn.className = `px-2.5 py-1 rounded-lg text-[11px] font-bold border ${idx === activeMoleGroupIdx ? 'bg-violet-700 text-white border-violet-700' : 'bg-white text-slate-700 border-slate-300 hover:bg-violet-50'}`;
+          btn.textContent = grp.name; btn.onclick = () => { activeMoleGroupIdx = idx; SoundEngine.click(); renderModeBanner(); renderRoster(); }; groupBar.appendChild(btn);
+        });
+        g.members.forEach((p) => {
+          const status = p.ejected ? (p.isSpy ? '🎯 Đã loại (GIÁN ĐIỆP)' : '❌ Đã loại (Oan)') : p.scanned ? (p.isSpy ? '🚨 Scan: GIÁN ĐIỆP' : '✅ Scan: Chuyên gia') : 'Chưa quét';
+          const roleBtn = (!p.roleViewed && !p.ejected) ? `<button onclick="openSecretRoleModal('${p.id}')" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-violet-100 hover:bg-violet-200 text-violet-900 border border-violet-300">Vai</button>` : `<span class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">🔒 Đã xem</span>`;
+          const el = document.createElement('div'); el.className = `p-2.5 rounded-xl border flex items-center justify-between gap-2 ${p.ejected ? 'bg-slate-100 opacity-70' : 'bg-white border-slate-200'}`;
+          el.innerHTML = `<div class="min-w-0"><div class="text-xs sm:text-sm font-bold truncate">${p.name}</div><div class="text-[11px] font-semibold text-slate-500">${status}</div></div><div class="flex items-center gap-1 shrink-0">${roleBtn}${!p.ejected ? `<button onclick="scanMember('${p.id}')" ${g.scanPoints < 2 ? 'disabled' : ''} class="px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 disabled:opacity-40 disabled:cursor-not-allowed">Soi (2)</button><button onclick="ejectMember('${p.id}')" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200">Loại</button>` : ''}</div>`;
+          box.appendChild(el);
+        });
+      } else {
+        title.textContent = 'Trạng Thái Lò Phản Ứng';
+        box.innerHTML = `<div class="p-3 rounded-xl bg-rose-50 border border-rose-200"><div class="flex justify-between text-xs font-bold text-rose-900 mb-1"><span>Nhiệt độ / Trace</span><span>${soloTrace}%</span></div><div class="w-full h-3 bg-white rounded-full overflow-hidden border border-rose-200"><div class="bar-fill h-full rounded-full ${soloTrace >= 75 ? 'bg-rose-700' : soloTrace >= 40 ? 'bg-amber-600' : 'bg-emerald-600'}" style="width:${soloTrace}%"></div></div></div><div class="p-3 rounded-xl bg-sky-50 border border-sky-200 flex justify-between items-center"><span class="text-xs font-bold text-sky-900">ChemCoin cá nhân</span><span class="text-base font-extrabold text-sky-800">${soloCoin} Coin</span></div><div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex justify-between items-center"><span class="text-xs font-bold text-emerald-900">Chuỗi đúng (Combo)</span><span class="text-base font-extrabold text-emerald-800">${soloCombo}x</span></div>`;
+      }
+    }
+
+    // =========================================================================
+    // 7. CRYPTO BREACH STRICT SHIELD, HACK STEAL, EMP & TRACE THRESHOLDS
+    // =========================================================================
+    function applyTeamTrace(team, delta) {
+      team.trace = Math.max(0, Math.min(100, team.trace + delta));
+      if (team.trace >= 100 && !team.eliminated) {
+        team.eliminated = true;
+        addLog(`☠️ <strong>${team.name}</strong> đạt <strong>100% Trace</strong> và bị <strong>LOẠI</strong> khỏi ván đấu!`);
+        showToast(`${team.name} bị loại (Trace 100%)!`);
+      } else if (team.trace >= 75 && delta > 0) {
+        team.skipNextTurn = true;
+        addLog(`⛔ <strong>${team.name}</strong> đạt <strong>${team.trace}% Trace</strong> — sẽ <strong>MẤT 1 LƯỢT</strong> thi tiếp theo!`);
+      } else if (team.trace >= 50 && delta > 0) {
+        team.hackLockedNextRound = true;
+        addLog(`🔒 <strong>${team.name}</strong> đạt <strong>${team.trace}% Trace</strong> — bị <strong>KHÓA HACK</strong> vòng kế tiếp!`);
+      }
+      syncReactorHud();
+    }
+
+    function syncReactorHud() {
+      const t = mode === 'crypto' ? (teams[currentTurn]?.trace || 0) : soloTrace;
+      document.getElementById('hudTrace').textContent = t + '%';
+      const badge = document.getElementById('reactorStatusBadge');
+      if (t >= 75) { badge.textContent = 'Nguy hiểm'; badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800'; }
+      else if (t >= 50) { badge.textContent = 'Khóa Hack'; badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900'; }
+      else { badge.textContent = 'Ổn định'; badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800'; }
+
+      const sh = mode === 'crypto' ? teams[currentTurn]?.shield : null;
+      Reactor3D.setShield(Boolean(sh), sh?.type === 'reflect');
+
+      const empBtn = document.getElementById('empBtn');
+      if (mode === 'crypto' && empBtn) {
+        const cur = teams[currentTurn];
+        const hasShieldedOpp = teams.some((x, idx) => idx !== currentTurn && !x.eliminated && x.shield);
+        empBtn.disabled = !cur || cur.eliminated || cur.coin < 150 || !hasShieldedOpp;
+      }
+    }
+
+    function updateCryptoActionBar() {
+      const bar = document.getElementById('cryptoActionBar');
+      if (mode !== 'crypto' || !cryptoActionPending) { bar.classList.add('hidden'); return; }
+      bar.classList.remove('hidden');
+      const cur = teams[currentTurn];
+      const isHigh = cryptoActionLevel === 'Hiểu' || cryptoActionLevel === 'Vận dụng';
+      const shieldCost = isHigh ? 250 : 150;
+      const stealPct = isHigh ? 30 : 15;
+
+      const sBtn = document.getElementById('buyShieldActionBtn');
+      const hBtn = document.getElementById('hackStealActionBtn');
+      document.getElementById('shieldActionTitle').textContent = isHigh ? '🟣 Mua Khiên phản đòn (250 Coin)' : '🛡️ Mua Khiên thường (150 Coin)';
+      document.getElementById('shieldActionSub').textContent = isHigh ? 'Chặn 1 đòn, phản 10% Coin & +15% Trace (1 vòng).' : 'Chặn 1 đòn cướp trong 1 vòng rồi vỡ.';
+      document.getElementById('hackActionTitle').textContent = `🏴‍☠️ Hack cướp ${stealPct}% (Chọn mục tiêu)`;
+      document.getElementById('hackActionSub').textContent = `Trần ${maxStealCap} Coin • Tối đa 1 lần bị cướp/đội/vòng.`;
+
+      const canAffordShield = cur.coin >= shieldCost && !cur.shield;
+      const eligibleTargets = teams.filter((x, idx) => idx !== currentTurn && !x.eliminated && !x.robbedThisRound);
+
+      sBtn.disabled = cryptoActionDone || !canAffordShield;
+      hBtn.disabled = cryptoActionDone || cur.hackLockedNextRound || eligibleTargets.length === 0;
+
+      const hint = document.getElementById('cryptoTurnActionHint');
+      if (cryptoActionDone) hint.textContent = 'Đã chọn xong hành động lượt này';
+      else if (cur.hackLockedNextRound) hint.textContent = 'Đang bị Khóa Hack (Trace ≥ 50%)';
+      else if (cur.shield) hint.textContent = 'Đội đã có Khiên (tối đa 1 loại)';
+      else hint.textContent = 'Chưa chọn hành động';
+    }
+
+    function buyShieldCrypto() {
+      if (mode !== 'crypto' || !cryptoActionPending || cryptoActionDone) return;
+      const cur = teams[currentTurn];
+      const isHigh = cryptoActionLevel === 'Hiểu' || cryptoActionLevel === 'Vận dụng';
+      const cost = isHigh ? 250 : 150;
+      if (cur.shield) { showToast('Mỗi đội chỉ giữ tối đa 1 loại khiên.'); return; }
+      if (cur.coin < cost) { showToast(`Cần tối thiểu ${cost} Coin.`); return; }
+
+      cur.coin -= cost;
+      cur.shield = { type: isHigh ? 'reflect' : 'normal', expiresRound: roundNumber + 1 };
+      cryptoActionDone = true;
+      SoundEngine.shield();
+      addLog(`🛡️ <strong>${cur.name}</strong> mua <strong>${isHigh ? 'Khiên phản đòn' : 'Khiên thường'}</strong> (-${cost} Coin, hiệu lực 1 vòng). Nút Hack đã khóa.`);
+      updateCryptoActionBar(); renderRoster(); syncReactorHud();
+    }
+
+    function openHackTargetModal() {
+      if (mode !== 'crypto' || !cryptoActionPending || cryptoActionDone) return;
+      const cur = teams[currentTurn];
+      if (cur.hackLockedNextRound) { showToast('Đội đang bị Khóa Hack do Trace ≥ 50%.'); return; }
+      const isHigh = cryptoActionLevel === 'Hiểu' || cryptoActionLevel === 'Vận dụng';
+      const pct = isHigh ? 30 : 15;
+
+      document.getElementById('targetModalTitle').textContent = `🏴‍☠️ Chọn mục tiêu Hack cướp (${pct}%)`;
+      document.getElementById('targetModalDesc').textContent = `Trần tối đa ${maxStealCap} Coin/lần. Không thể cướp đội đã bị cướp trong vòng này.`;
+      const list = document.getElementById('targetModalList'); list.innerHTML = '';
+
+      teams.forEach((t, idx) => {
+        if (idx === currentTurn || t.eliminated) return;
+        const btn = document.createElement('button');
+        btn.disabled = t.robbedThisRound;
+        btn.className = 'w-full p-3 rounded-xl border border-slate-200 hover:border-violet-500 hover:bg-violet-50 bg-white flex items-center justify-between text-left transition disabled:opacity-45 disabled:cursor-not-allowed';
+        const shLabel = t.shield ? (t.shield.type === 'reflect' ? '🟣 Khiên phản đòn' : '🛡️ Khiên thường') : 'Không có khiên';
+        btn.innerHTML = `<div><div class="text-xs sm:text-sm font-bold text-slate-900">${t.name} (${t.coin} Coin)</div><div class="text-[11px] text-slate-500">${shLabel}${t.robbedThisRound ? ' • Đã bị cướp vòng này' : ''}</div></div><span class="px-2.5 py-1 rounded-lg bg-violet-100 text-violet-900 text-xs font-bold">Cướp</span>`;
+        btn.onclick = () => executeHackOnTarget(idx, pct);
+        list.appendChild(btn);
+      });
+      document.getElementById('targetModal').classList.remove('hidden');
+    }
+
+    function executeHackOnTarget(targetIdx, pct) {
+      closeTargetModal();
+      const atk = teams[currentTurn], target = teams[targetIdx];
+      if (!target || target.eliminated || target.robbedThisRound) return;
+
+      cryptoActionDone = true;
+      if (target.shield) {
+        if (target.shield.type === 'normal') {
+          target.shield = null;
+          const fine = Math.min(atk.coin, 50);
+          atk.coin -= fine;
+          applyTeamTrace(atk, 10);
+          SoundEngine.wrong(); Reactor3D.triggerPulse('alarm');
+          addLog(`🛡️ <strong>${atk.name}</strong> cướp <strong>${target.name}</strong> trúng <strong>Khiên thường</strong>! Khiên vỡ; ${atk.name} mất <strong>${fine} Coin + 10% Trace</strong>.`);
+          showToast('Trúng Khiên thường! -50 Coin, +10% Trace.');
+        } else {
+          target.shield = null;
+          const reflectAmt = Math.round(atk.coin * 0.1);
+          atk.coin -= reflectAmt; target.coin += reflectAmt;
+          applyTeamTrace(atk, 15);
+          SoundEngine.wrong(); Reactor3D.triggerPulse('alarm');
+          addLog(`🟣 <strong>${atk.name}</strong> cướp <strong>${target.name}</strong> trúng <strong>Khiên phản đòn</strong>! Khiên vỡ; ${atk.name} mất <strong>${reflectAmt} Coin (10%)</strong> sang ${target.name} và <strong>+15% Trace</strong>.`);
+          showToast(`Bị phản đòn! Mất ${reflectAmt} Coin & +15% Trace.`);
+        }
+      } else {
+        const stolen = Math.min(maxStealCap, Math.round(target.coin * (pct / 100)));
+        target.coin -= stolen; atk.coin += stolen; target.robbedThisRound = true;
+        SoundEngine.hack(); Reactor3D.triggerPulse('steal');
+        addLog(`🏴‍☠️ <strong>${atk.name}</strong> cướp thành công <strong>${stolen} Coin (${pct}%)</strong> từ <strong>${target.name}</strong>!`);
+        showToast(`Cướp thành công +${stolen} Coin!`);
+      }
+      updateCryptoActionBar(); renderRoster(); syncReactorHud();
+    }
+
+    function openEmpModal() {
+      if (mode !== 'crypto') return;
+      const cur = teams[currentTurn];
+      if (cur.coin < 150) { showToast('Cần tối thiểu 150 Coin để dùng EMP.'); return; }
+      const shielded = teams.map((t, idx) => ({ t, idx })).filter((x) => x.idx !== currentTurn && !x.t.eliminated && x.t.shield);
+      if (shielded.length === 0) { showToast('Không có đối thủ nào đang bật Khiên.'); return; }
+
+      document.getElementById('targetModalTitle').textContent = '⚡ Phá khiên (EMP / Khử — 150 Coin)';
+      document.getElementById('targetModalDesc').textContent = 'Chọn đội đối thủ muốn bẻ vỡ 1 lớp khiên.';
+      const list = document.getElementById('targetModalList'); list.innerHTML = '';
+      shielded.forEach(({ t, idx }) => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full p-3 rounded-xl border border-indigo-200 hover:bg-indigo-50 bg-white flex items-center justify-between text-left transition';
+        btn.innerHTML = `<div><div class="text-xs sm:text-sm font-bold">${t.name}</div><div class="text-[11px] text-indigo-700">${t.shield.type === 'reflect' ? '🟣 Khiên phản đòn' : '🛡️ Khiên thường'}</div></div><span class="px-2.5 py-1 rounded-lg bg-indigo-700 text-white text-xs font-bold">Phá khiên</span>`;
+        btn.onclick = () => {
+          closeTargetModal(); cur.coin -= 150; t.shield = null;
+          SoundEngine.emp(); Reactor3D.triggerPulse('steal');
+          addLog(`⚡ <strong>${cur.name}</strong> dùng <strong>EMP (-150 Coin)</strong> phá vỡ khiên của <strong>${t.name}</strong>!`);
+          showToast(`Đã phá khiên của ${t.name}!`);
+          renderRoster(); syncReactorHud(); updateCryptoActionBar();
+        };
+        list.appendChild(btn);
+      });
+      document.getElementById('targetModal').classList.remove('hidden');
+    }
+    function closeTargetModal() { document.getElementById('targetModal').classList.add('hidden'); }
+
+    function advanceTurn() {
+      const alive = teams.filter((t) => !t.eliminated);
+      if (alive.length <= 1 && mode === 'crypto') {
+        SoundEngine.victory(); showToast(`Ván kết thúc! Đội còn lại: ${alive[0]?.name || 'Không có'}`); return;
+      }
+      let safety = 0;
+      do {
+        const prev = currentTurn;
+        currentTurn = (currentTurn + 1) % teams.length;
+        if (currentTurn <= prev) {
+          // END OF ROUND HOUSEKEEPING
+          roundNumber += 1;
+          teams.forEach((t) => {
+            t.robbedThisRound = false;
+            if (t.shield && t.shield.expiresRound <= roundNumber) { t.shield = null; addLog(`⏱️ Khiên của <strong>${t.name}</strong> đã hết hạn (1 vòng).`); }
+            if (t.hackLockedNextRound && t.trace < 50) t.hackLockedNextRound = false;
+            else if (t.hackLockedNextRound) { t.hackLockedNextRound = false; } // Unlocked after 1 round locked
+          });
+          addLog(`🔔 Bắt đầu <strong>Vòng ${roundNumber}</strong> — đã làm mới Cooldown cướp &amp; kiểm tra hết hạn Khiên.`);
+        }
+        const cur = teams[currentTurn];
+        if (!cur.eliminated && cur.skipNextTurn) {
+          cur.skipNextTurn = false;
+          addLog(`⛔ <strong>${cur.name}</strong> bị <strong>MẤT LƯỢT</strong> do Trace ≥ 75%!`);
+        } else if (!cur.eliminated) break;
+        safety++;
+      } while (safety < teams.length * 3);
+
+      cryptoActionPending = false; cryptoActionDone = false;
+      document.getElementById('cryptoActionBar').classList.add('hidden');
+      syncReactorHud();
+    }
+
+    function endActiveTurn() { SoundEngine.click(); lastCapturedNodeId = null; advanceTurn(); renderModeBanner(); renderRoster(); updateTrapButtonUI(); }
+
+    // =========================================================================
+    // 8. MOLE HUNT, NODE SIEGE & CHALLENGE TERMINAL
+    // =========================================================================
+    function openSecretRoleModal(memberId) {
+      const g = currentMoleGroup(), m = g.members.find((x) => x.id === memberId); if (!m || m.roleViewed || m.ejected) return;
+      pendingSecretMemberId = memberId; SoundEngine.click();
+      document.getElementById('secretRoleMemberName').textContent = `${g.name} — ${m.name}`;
+      const badge = document.getElementById('secretRoleBadge'), desc = document.getElementById('secretRoleDesc');
+      if (m.isSpy) { badge.textContent = '🕵️ BẠN LÀ GIÁN ĐIỆP'; badge.className = 'p-4 rounded-2xl border-2 text-base font-extrabold bg-rose-50 border-rose-400 text-rose-800'; desc.textContent = 'Khéo léo dẫn dụ nhóm chọn sai để ngăn tích lũy Scan và tránh bị lộ.'; }
+      else { badge.textContent = '🔬 BẠN LÀ CHUYÊN GIA'; badge.className = 'p-4 rounded-2xl border-2 text-base font-extrabold bg-emerald-50 border-emerald-400 text-emerald-800'; desc.textContent = 'Giải đúng câu hỏi Hóa học để tích 2 Scan soi và loại hết Gián điệp.'; }
+      document.getElementById('secretRoleModal').classList.remove('hidden');
+    }
+    function confirmLockSecretRole() {
+      const g = currentMoleGroup(), m = g.members.find((x) => x.id === pendingSecretMemberId);
+      if (m) { m.roleViewed = true; addLog(`🔒 <strong>${m.name}</strong> (${g.name}) đã xem vai bí mật và khóa nút Vai.`); }
+      pendingSecretMemberId = null; document.getElementById('secretRoleModal').classList.add('hidden'); SoundEngine.shield(); renderRoster();
+    }
+    function scanMember(id) {
+      const g = currentMoleGroup(); if (g.scanPoints < 2) return;
+      const p = g.members.find((x) => x.id === id); if (!p || p.scanned || p.ejected) return;
+      g.scanPoints -= 2; p.scanned = true; SoundEngine.scan();
+      addLog(`📡 [${g.name}] Soi <strong>${p.name}</strong>: ${p.isSpy ? '<strong class="text-rose-700">GIÁN ĐIỆP</strong>' : '<strong class="text-emerald-700">Chuyên gia sạch</strong>'}.`);
+      renderModeBanner(); renderRoster();
+    }
+    function ejectMember(id) {
+      const g = currentMoleGroup(), p = g.members.find((x) => x.id === id); if (!p || p.ejected || g.gameOver) return;
+      p.ejected = true;
+      if (p.isSpy) { SoundEngine.correct(); Reactor3D.triggerPulse('success'); addLog(`🎯 [${g.name}] Loại đúng Gián điệp <strong>${p.name}</strong>!`); if (g.members.filter((x) => x.isSpy && !x.ejected).length === 0) { g.gameOver = true; SoundEngine.victory(); showToast(`${g.name} chiến thắng!`); } }
+      else { SoundEngine.wrong(); Reactor3D.triggerPulse('alarm'); soloTrace = Math.min(100, soloTrace + 20); addLog(`⚠️ [${g.name}] Loại nhầm Chuyên gia <strong>${p.name}</strong> (+20% Trace).`); showToast('Loại nhầm!'); }
+      renderRoster(); syncReactorHud();
+    }
+
+    function updateTrapButtonUI() {
+      const btn = document.getElementById('trapBtn'); if (mode !== 'siege') return;
+      const node = nodes.find((n) => n.id === activeNodeId); if (!node) return;
+      const owned = node.ownerIdx === currentTurn, allowed = immediateTrapEnabled || node.id !== lastCapturedNodeId;
+      if (node.trap) { btn.disabled = true; btn.textContent = '🕸️ Đã có bẫy'; btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-100 text-slate-500 border-slate-300 opacity-60 cursor-not-allowed'; }
+      else if (!owned) { btn.disabled = true; btn.textContent = '🕸️ Bẫy (chỉ Node đội mình)'; btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-100 text-slate-500 border-slate-300 opacity-60 cursor-not-allowed'; }
+      else if (!allowed) { btn.disabled = true; btn.textContent = '🕸️ Bẫy (chờ lượt sau)'; btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border bg-slate-100 text-slate-500 border-slate-300 opacity-60 cursor-not-allowed'; }
+      else { btn.disabled = false; btn.textContent = '🕸️ Đặt Bẫy Nhiễu'; btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border bg-violet-100 hover:bg-violet-200 text-violet-900 border-violet-300 transition'; }
+    }
+    function placeTraceTrap() {
+      if (mode !== 'siege') return;
+      const node = nodes.find((n) => n.id === activeNodeId); if (!node || node.ownerIdx !== currentTurn || node.trap) return;
+      node.trap = true; SoundEngine.trap(); addLog(`🕸️ <strong>${teams[currentTurn].name}</strong> đặt Bẫy Nhiễu trên <strong>${node.code}</strong>.`);
+      renderNetworkMap(); updateTrapButtonUI();
+    }
+
+    function selectNode(id) {
+      SoundEngine.click(); activeNodeId = id;
+      const node = nodes.find((n) => n.id === id);
+      if (mode === 'siege' && node.trap && node.ownerIdx !== null && node.ownerIdx !== currentTurn) {
+        soloTrace = Math.min(100, soloTrace + 20); SoundEngine.trap(); Reactor3D.triggerPulse('alarm');
+        addLog(`🕸️ <strong>${teams[currentTurn].name}</strong> chạm Bẫy Nhiễu tại <strong>${node.code}</strong> (+20% Trace)!`); showToast('Dính Bẫy Nhiễu! +20% Trace.');
+      }
+      currentQuestion = pickQuestion(node.level); prepareQuestionDraft(currentQuestion);
+      document.getElementById('teacherRevealBtn').classList.add('hidden');
+      document.getElementById('feedbackBox').classList.add('hidden');
+      renderNetworkMap(); renderChallenge(); updateTrapButtonUI(); syncReactorHud();
+    }
+    function pickSabotageLevel(level) { SoundEngine.click(); currentQuestion = pickQuestion(level); prepareQuestionDraft(currentQuestion); document.getElementById('feedbackBox').classList.add('hidden'); document.getElementById('teacherRevealBtn').classList.add('hidden'); renderChallenge(); }
+    function loadNextQuestion() { SoundEngine.click(); currentQuestion = pickQuestion(); prepareQuestionDraft(currentQuestion); document.getElementById('feedbackBox').classList.add('hidden'); document.getElementById('teacherRevealBtn').classList.add('hidden'); renderChallenge(); }
+
+    function renderChallenge() {
+      const node = nodes.find((n) => n.id === activeNodeId) || nodes[0], q = currentQuestion || pickQuestion();
+      if (!q) { document.getElementById('questionPrompt').textContent = 'Chưa có câu hỏi gán cho chế độ này.'; document.getElementById('optionsContainer').innerHTML = ''; return; }
+      document.getElementById('activeNodeBadge').textContent = `NODE: ${node.code}${node.trap ? ' 🕸' : ''}`;
+      const lv = document.getElementById('levelBadge'); lv.textContent = `Mức: ${q.level}`;
+      lv.className = 'px-2.5 py-1 rounded-lg text-xs font-bold border ' + (q.level === 'Vận dụng' ? 'bg-rose-100 text-rose-800 border-rose-200' : q.level === 'Hiểu' ? 'bg-amber-100 text-amber-900 border-amber-200' : 'bg-emerald-100 text-emerald-800 border-emerald-200');
+      document.getElementById('formatBadge').textContent = TYPE_LABELS[q.type] || q.type;
+      document.getElementById('questionPrompt').textContent = q.prompt;
+      const hintBox = document.getElementById('hintBox');
+      if (hintsUsed[q.id]) { hintBox.textContent = '💡 Gợi ý: ' + (q.hint || 'Phân tích sự thay đổi số oxi hóa.'); hintBox.classList.remove('hidden'); } else hintBox.classList.add('hidden');
+
+      const opts = document.getElementById('optionsContainer'); opts.innerHTML = '';
+      if (q.type === 'mcq') {
+        const grid = document.createElement('div'); grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2.5';
+        q.options.forEach((opt, i) => {
+          const btn = document.createElement('button'); btn.className = 'p-3.5 rounded-xl border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-500 text-left text-xs sm:text-sm font-semibold text-slate-800 transition';
+          btn.textContent = `${String.fromCharCode(65 + i)}. ${opt}`; btn.onclick = () => handleOutcome(i === q.answer, q); grid.appendChild(btn);
+        });
+        opts.appendChild(grid);
+      } else if (q.type === 'tf4') {
+        q.statements.forEach((st, i) => {
+          const val = tfDraft[i], row = document.createElement('div'); row.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+          row.innerHTML = `<span class="text-xs sm:text-sm font-medium text-slate-800">${st}</span><div class="flex gap-1.5 shrink-0"><button onclick="setTf(${i}, true)" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${val === true ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-700 border-slate-300'}">Đúng</button><button onclick="setTf(${i}, false)" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${val === false ? 'bg-rose-700 text-white border-rose-700' : 'bg-white text-slate-700 border-slate-300'}">Sai</button></div>`;
+          opts.appendChild(row);
+        });
+        const submit = document.createElement('button'); submit.className = 'px-5 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs sm:text-sm font-bold shadow'; submit.textContent = 'Xác thực 4 mệnh đề';
+        submit.onclick = () => { if (tfDraft.some((v) => v === null)) { showToast('Hãy chọn Đúng/Sai đủ 4 mệnh đề.'); return; } handleOutcome(q.answers.every((a, i) => a === tfDraft[i]), q); };
+        opts.appendChild(submit);
+      } else if (q.type === 'multi') {
+        const note = document.createElement('div'); note.className = 'text-xs font-extrabold text-violet-800 bg-violet-50 border border-violet-200 px-3 py-1.5 rounded-lg'; note.textContent = '✓ Chọn tất cả đáp án đúng'; opts.appendChild(note);
+        const grid = document.createElement('div'); grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2';
+        q.options.forEach((opt, i) => {
+          const picked = multiDraft.has(i), btn = document.createElement('button'); btn.className = `p-3 rounded-xl border text-left text-xs sm:text-sm font-semibold transition ${picked ? 'bg-violet-100 border-violet-600 text-violet-950' : 'bg-white border-slate-300 text-slate-800 hover:bg-violet-50'}`;
+          btn.textContent = `${picked ? '☑' : '☐'} ${opt}`; btn.onclick = () => { SoundEngine.click(); if (multiDraft.has(i)) multiDraft.delete(i); else multiDraft.add(i); renderChallenge(); }; grid.appendChild(btn);
+        });
+        opts.appendChild(grid);
+        const submit = document.createElement('button'); submit.className = 'px-5 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-xs sm:text-sm font-bold shadow'; submit.textContent = 'Kiểm tra đáp án đã chọn';
+        submit.onclick = () => handleOutcome(JSON.stringify(Array.from(multiDraft).sort((a, b) => a - b)) === JSON.stringify([...q.answers].sort((a, b) => a - b)), q); opts.appendChild(submit);
+      } else if (q.type === 'fill') {
+        const wrap = document.createElement('div'); wrap.className = 'flex flex-col sm:flex-row gap-2';
+        const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'Nhập đáp án của bạn...'; inp.className = 'flex-1 px-4 py-3 rounded-xl border-2 border-sky-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500';
+        const submit = document.createElement('button'); submit.className = 'px-5 py-3 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs sm:text-sm font-bold shadow'; submit.textContent = 'Gửi đáp án';
+        const checkFill = () => { const raw = (inp.value || '').trim().toLowerCase(); const accepted = (Array.isArray(q.options) && q.options.length ? q.options : [String(q.answer)]).map((x) => String(x).trim().toLowerCase()); handleOutcome(raw.length > 0 && accepted.includes(raw), q); };
+        submit.onclick = checkFill; inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') checkFill(); }); wrap.appendChild(inp); wrap.appendChild(submit); opts.appendChild(wrap);
+      } else if (q.type === 'match') {
+        q.left.forEach((leftText, i) => {
+          const row = document.createElement('div'); row.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+          const lbl = document.createElement('span'); lbl.className = 'text-xs sm:text-sm font-bold text-slate-800'; lbl.textContent = `${i + 1}. ${leftText}`;
+          const sel = document.createElement('select'); sel.className = 'px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold';
+          const defOpt = document.createElement('option'); defOpt.value = ''; defOpt.textContent = '-- Chọn vế phải --'; sel.appendChild(defOpt);
+          matchRightOrder.forEach((rt) => { const o = document.createElement('option'); o.value = rt; o.textContent = rt; if (matchDraft[i] === rt) o.selected = true; sel.appendChild(o); });
+          sel.onchange = () => { matchDraft[i] = sel.value; SoundEngine.click(); }; row.appendChild(lbl); row.appendChild(sel); opts.appendChild(row);
+        });
+        const submit = document.createElement('button'); submit.className = 'px-5 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs sm:text-sm font-bold shadow'; submit.textContent = 'Kiểm tra nối cột';
+        submit.onclick = () => { if (matchDraft.some((x) => !x)) { showToast('Hãy nối đủ các cặp.'); return; } handleOutcome(q.left.every((_, i) => matchDraft[i] === q.right[q.pairs[i]]), q); }; opts.appendChild(submit);
+      } else if (q.type === 'classify') {
+        q.items.forEach((item, i) => {
+          const row = document.createElement('div'); row.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+          const lbl = document.createElement('span'); lbl.className = 'text-xs sm:text-sm font-bold text-slate-800'; lbl.textContent = item.text;
+          const btnWrap = document.createElement('div'); btnWrap.className = 'flex flex-wrap gap-1.5';
+          q.categories.forEach((catName, cIdx) => { const b = document.createElement('button'); b.className = `px-2.5 py-1.5 rounded-lg text-[11px] font-bold border ${classifyDraft[i] === cIdx ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-700 border-slate-300'}`; b.textContent = catName; b.onclick = () => { classifyDraft[i] = cIdx; SoundEngine.click(); renderChallenge(); }; btnWrap.appendChild(b); });
+          row.appendChild(lbl); row.appendChild(btnWrap); opts.appendChild(row);
+        });
+        const submit = document.createElement('button'); submit.className = 'px-5 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs sm:text-sm font-bold shadow'; submit.textContent = 'Kiểm tra phân loại';
+        submit.onclick = () => { if (classifyDraft.some((x) => x === null)) { showToast('Hãy phân loại đủ tất cả các mục.'); return; } handleOutcome(q.items.every((it, i) => classifyDraft[i] === it.cat), q); }; opts.appendChild(submit);
+      } else if (q.type === 'order') {
+        orderDraft.forEach((entry, pos) => {
+          const row = document.createElement('div'); row.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2';
+          const lbl = document.createElement('span'); lbl.className = 'text-xs sm:text-sm font-semibold text-slate-800'; lbl.innerHTML = `<span class="inline-block w-6 h-6 text-center leading-6 rounded-full bg-sky-100 text-sky-900 font-extrabold mr-2">${pos + 1}</span>${entry.text}`;
+          const ctrl = document.createElement('div'); ctrl.className = 'flex gap-1 shrink-0';
+          const up = document.createElement('button'); up.className = 'px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold disabled:opacity-30'; up.textContent = '↑'; up.disabled = pos === 0; up.onclick = () => { [orderDraft[pos - 1], orderDraft[pos]] = [orderDraft[pos], orderDraft[pos - 1]]; SoundEngine.click(); renderChallenge(); };
+          const dn = document.createElement('button'); dn.className = 'px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold disabled:opacity-30'; dn.textContent = '↓'; dn.disabled = pos === orderDraft.length - 1; dn.onclick = () => { [orderDraft[pos + 1], orderDraft[pos]] = [orderDraft[pos], orderDraft[pos + 1]]; SoundEngine.click(); renderChallenge(); };
+          ctrl.appendChild(up); ctrl.appendChild(dn); row.appendChild(lbl); row.appendChild(ctrl); opts.appendChild(row);
+        });
+        const submit = document.createElement('button'); submit.className = 'px-5 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs sm:text-sm font-bold shadow'; submit.textContent = 'Kiểm tra thứ tự';
+        submit.onclick = () => handleOutcome(orderDraft.every((entry, idx) => entry.origIdx === idx), q); opts.appendChild(submit);
+      }
+      updateTrapButtonUI();
+    }
+
+    function setTf(i, val) { SoundEngine.click(); tfDraft[i] = val; renderChallenge(); }
+
+    function handleOutcome(correct, q) {
+      const node = nodes.find((n) => n.id === activeNodeId);
+      const fb = document.getElementById('feedbackBox'), revealBtn = document.getElementById('teacherRevealBtn');
+      fb.classList.remove('hidden');
+
+      const coinReward = q.level === 'Vận dụng' ? 200 : q.level === 'Hiểu' ? 150 : 100;
+      const tracePenalty = q.level === 'Vận dụng' ? 25 : q.level === 'Hiểu' ? 20 : 15;
+      const traceDrop = q.level === 'Vận dụng' ? -30 : q.level === 'Hiểu' ? -20 : -15;
+
+      if (correct) {
+        if (node) node.breached = true;
+        SoundEngine.correct(); Reactor3D.triggerPulse('success'); revealBtn.classList.add('hidden');
+        fb.className = 'mt-3.5 px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold border bg-emerald-50 border-emerald-300 text-emerald-900';
+        fb.textContent = `✓ Chính xác! ${q.explain || ''}`;
+        if (mode === 'crypto') {
+          const cur = teams[currentTurn];
+          cur.coin += coinReward;
+          cryptoActionPending = true; cryptoActionLevel = q.level; cryptoActionDone = false;
+          addLog(`⚡ <strong>${cur.name}</strong> giải mã đúng câu ${q.level} (+${coinReward} Coin). Hãy chọn <strong>1 trong 2</strong>: Mua Khiên hoặc Hack cướp.`);
+          updateCryptoActionBar();
+        } else if (mode === 'mole') {
+          currentMoleGroup().scanPoints += 1;
+          addLog(`🕵️ [${currentMoleGroup().name}] Chính xác! Nhận <strong>+1 Scan</strong>.`);
+        } else if (mode === 'siege') {
+          node.ownerIdx = currentTurn; lastCapturedNodeId = node.id;
+          addLog(`⚑ <strong>${teams[currentTurn].name}</strong> chiếm quyền <strong>${node.code}</strong>!`);
+          if (nodes.every((n) => n.ownerIdx !== null)) { SoundEngine.victory(); showToast('Toàn bộ mạng đã được kiểm soát!'); }
+          if (!immediateTrapEnabled) advanceTurn();
+        } else if (!soloOver) {
+          const reward = q.level === 'Vận dụng' ? 250 : q.level === 'Hiểu' ? 150 : 100;
+          soloCoin += reward; soloCombo += 1; soloTrace = Math.max(0, soloTrace + traceDrop);
+          addLog(`⏱️ Hạ nhiệt thành công (${traceDrop}% Trace, +${reward} Coin).`);
+        }
+      } else {
+        // ZERO SPOILER: NEVER reveal correct answer, explanation, or hint on wrong answer!
+        SoundEngine.wrong(); Reactor3D.triggerPulse('alarm');
+        fb.className = 'mt-3.5 px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold border bg-rose-50 border-rose-300 text-rose-900';
+        fb.textContent = `✕ Chưa đúng (+${tracePenalty}% Trace). Đã chuyển lượt để đội khác tiếp tục giải mã!`;
+        revealBtn.classList.remove('hidden');
+        if (mode === 'crypto') {
+          const cur = teams[currentTurn];
+          addLog(`✕ <strong>${cur.name}</strong> trả lời sai câu ${q.level} (+${tracePenalty}% Trace). Đã chuyển lượt.`);
+          applyTeamTrace(cur, tracePenalty);
+          advanceTurn();
+        } else if (mode === 'siege') {
+          soloTrace = Math.min(100, soloTrace + tracePenalty);
+          addLog(`✕ <strong>${teams[currentTurn].name}</strong> trả lời sai (+${tracePenalty}% Trace). Đã chuyển lượt.`);
+          lastCapturedNodeId = null; advanceTurn();
+        } else if (mode === 'sabotage') {
+          soloCombo = 0; soloTrace = Math.min(100, soloTrace + tracePenalty);
+          if (soloTrace >= 100) { soloOver = true; showToast('Lò phản ứng quá tải 100%!'); }
+        }
+      }
+      renderNetworkMap(); renderModeBanner(); renderRoster(); updateTrapButtonUI(); syncReactorHud();
+    }
+
+    function revealExplanationForTeacher() {
+      if (!currentQuestion) return;
+      const fb = document.getElementById('feedbackBox'); fb.classList.remove('hidden');
+      fb.className = 'mt-3.5 px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold border bg-slate-100 border-slate-300 text-slate-900';
+      fb.textContent = `👁 GV Giải thích: ${currentQuestion.explain || 'Xem lại kiến thức bài học.'}`;
+    }
+    function useScanTool() { if (!currentQuestion) return; hintsUsed[currentQuestion.id] = true; SoundEngine.scan(); renderChallenge(); }
+
+    // =========================================================================
+    // 9. TIMER, MODALS, LOG, TOAST & RESET
+    // =========================================================================
+    function startTimer() {
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        if (timerPaused) return;
+        if (secondsLeft > 0) {
+          secondsLeft -= 1;
+          document.getElementById('hudTimer').textContent = `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(secondsLeft % 60).padStart(2, '0')}`;
+          if (mode === 'sabotage' && secondsLeft > 0 && secondsLeft < 10) SoundEngine.tick();
+          if (mode === 'sabotage' && secondsLeft === 0) { soloOver = true; SoundEngine.wrong(); showToast('Hết giờ Lab Sabotage!'); }
+        }
+      }, 1000);
+    }
+    function setSabotageDuration(sec) { sabotageDuration = sec; secondsLeft = sec; soloOver = false; document.getElementById('hudTimer').textContent = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; }
+    function toggleTimerPause() { timerPaused = !timerPaused; document.getElementById('timerPauseBtn').textContent = timerPaused ? '▶ Tiếp tục' : '⏸ Tạm dừng'; }
+    function resetSabotageTimer() { setSabotageDuration(sabotageDuration); soloTrace = 0; soloOver = false; renderRoster(); syncReactorHud(); }
+    function addLog(html) { const list = document.getElementById('logList'), div = document.createElement('div'); div.className = 'px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200'; div.innerHTML = `<span class="text-slate-400 font-mono text-xs mr-2">[${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}]</span>${html}`; list.prepend(div); }
+    function clearLog() { document.getElementById('logList').innerHTML = ''; }
+    function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.add('hidden'), 2500); }
+    function openRulesModal() { SoundEngine.click(); document.getElementById('rulesModal').classList.remove('hidden'); }
+    function closeRulesModal() { document.getElementById('rulesModal').classList.add('hidden'); }
+
+    function resetMatch() {
+      SoundEngine.click();
+      nodes.forEach((n) => { n.breached = false; n.ownerIdx = null; n.trap = false; });
+      teams = teams.map((t) => makeTeam(t.id, t.name, t.color));
+      currentTurn = 0; roundNumber = 1; cryptoActionPending = false; cryptoActionDone = false; lastCapturedNodeId = null;
+      moleGroups = moleGroups.map((g) => createMoleGroup(g.name, g.size, g.spyCount)); activeMoleGroupIdx = 0;
+      hintsUsed = {}; soloTrace = 0; secondsLeft = sabotageDuration; soloCoin = 0; soloCombo = 0; soloOver = false;
+      document.getElementById('cryptoActionBar').classList.add('hidden'); document.getElementById('teacherRevealBtn').classList.add('hidden'); document.getElementById('feedbackBox').classList.add('hidden');
+      currentQuestion = pickQuestion(); prepareQuestionDraft(currentQuestion);
+      renderNetworkMap(); renderModeBanner(); renderRoster(); renderChallenge(); syncReactorHud();
+      addLog('🔄 Đã đặt lại ván đấu mới (Vòng 1 • Mole Hunt <strong>Scan: 0</strong>).');
+    }
+
+    // =========================================================================
+    // 10. TEACHER ADMIN PANEL (4 TABS)
+    // =========================================================================
+    let vbRows = [], vbCorrectMcq = 0;
+    function openAdminModal() { SoundEngine.click(); document.getElementById('adminModal').classList.remove('hidden'); document.getElementById('pinGate').classList.remove('hidden'); document.getElementById('adminWorkspace').classList.add('hidden'); document.getElementById('pinInput').value = ''; document.getElementById('pinError').classList.add('hidden'); }
+    function closeAdminModal() { document.getElementById('adminModal').classList.add('hidden'); }
+    function verifyPin() { if (document.getElementById('pinInput').value.trim() === ADMIN_PIN) { SoundEngine.correct(); document.getElementById('pinGate').classList.add('hidden'); document.getElementById('adminWorkspace').classList.remove('hidden'); switchAdminTab('quick'); } else { SoundEngine.wrong(); document.getElementById('pinError').classList.remove('hidden'); } }
+    function switchAdminTab(tab) {
+      ['quick', 'import', 'config', 'json'].forEach((t) => { document.getElementById('atab-' + t).classList.toggle('active', t === tab); document.getElementById('apanel-' + t).classList.toggle('hidden', t !== tab); });
+      if (tab === 'quick') renderAdminQuickTable();
+      if (tab === 'config') renderAdminConfig();
+      if (tab === 'json') { document.getElementById('adminTitleInput').value = lessonTitle; document.getElementById('adminJsonArea').value = JSON.stringify({ title: lessonTitle, maxStealCap, sets: questionSets }, null, 2); }
+    }
+    function getSelectedAdminSet() { return questionSets.find((s) => s.id === adminSelectedSetId) || questionSets[0]; }
+
+    function onVisualTypeChange() {
+      const type = document.getElementById('qfType').value; vbCorrectMcq = 0;
+      if (type === 'mcq') vbRows = ['', '', '', ''];
+      else if (type === 'tf4') vbRows = [{ text: '', ok: true }, { text: '', ok: false }, { text: '', ok: true }, { text: '', ok: true }];
+      else if (type === 'multi') vbRows = [{ text: '', checked: true }, { text: '', checked: false }, { text: '', checked: false }, { text: '', checked: false }];
+      else if (type === 'fill') vbRows = { main: '', alt: '' };
+      else if (type === 'match') vbRows = [{ left: '', right: '' }, { left: '', right: '' }, { left: '', right: '' }];
+      else if (type === 'classify') vbRows = [{ item: '', cat: '' }, { item: '', cat: '' }, { item: '', cat: '' }];
+      else if (type === 'order') vbRows = ['', '', '', ''];
+      renderVisualFields();
+    }
+    function renderVisualFields() {
+      const type = document.getElementById('qfType').value, box = document.getElementById('visualFieldsArea'); box.innerHTML = '';
+      if (type === 'mcq') {
+        box.innerHTML = '<div class="text-[11px] font-bold text-slate-600 mb-1">Nhập 4 phương án và tích chọn 1 đáp án đúng:</div>';
+        ['A', 'B', 'C', 'D'].forEach((letter, i) => {
+          const row = document.createElement('div'); row.className = 'flex items-center gap-2';
+          row.innerHTML = `<input type="radio" name="vbMcq" ${vbCorrectMcq === i ? 'checked' : ''} class="w-4 h-4 accent-emerald-700" /><span class="font-bold text-xs w-4">${letter}.</span><input type="text" value="${(vbRows[i] || '').replace(/"/g, '&quot;')}" placeholder="Phương án ${letter}..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />`;
+          row.querySelector('input[type="radio"]').onchange = () => { vbCorrectMcq = i; }; row.querySelector('input[type="text"]').oninput = (e) => { vbRows[i] = e.target.value; }; box.appendChild(row);
+        });
+      } else if (type === 'tf4') {
+        box.innerHTML = '<div class="text-[11px] font-bold text-slate-600 mb-1">Nhập 4 mệnh đề và bấm chọn Đúng / Sai:</div>';
+        ['a)', 'b)', 'c)', 'd)'].forEach((lbl, i) => {
+          const row = document.createElement('div'); row.className = 'flex items-center gap-2';
+          row.innerHTML = `<span class="font-bold text-xs w-5">${lbl}</span><input type="text" value="${(vbRows[i].text || '').replace(/"/g, '&quot;')}" placeholder="Mệnh đề ${lbl}" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${vbRows[i].ok ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-600 border-slate-300'}">Đúng</button><button type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${!vbRows[i].ok ? 'bg-rose-700 text-white border-rose-700' : 'bg-white text-slate-600 border-slate-300'}">Sai</button>`;
+          const btns = row.querySelectorAll('button'); row.querySelector('input').oninput = (e) => { vbRows[i].text = e.target.value; }; btns[0].onclick = () => { vbRows[i].ok = true; renderVisualFields(); }; btns[1].onclick = () => { vbRows[i].ok = false; renderVisualFields(); }; box.appendChild(row);
+        });
+      } else if (type === 'multi') {
+        box.innerHTML = '<div class="text-[11px] font-bold text-slate-600 mb-1">Tích ✓ vào TẤT CẢ đáp án đúng:</div>';
+        vbRows.forEach((r, i) => { const row = document.createElement('div'); row.className = 'flex items-center gap-2'; row.innerHTML = `<input type="checkbox" ${r.checked ? 'checked' : ''} class="w-4 h-4 accent-violet-700" /><input type="text" value="${(r.text || '').replace(/"/g, '&quot;')}" placeholder="Phương án ${i + 1}..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />`; row.querySelector('input[type="checkbox"]').onchange = (e) => { r.checked = e.target.checked; }; row.querySelector('input[type="text"]').oninput = (e) => { r.text = e.target.value; }; box.appendChild(row); });
+        const addBtn = document.createElement('button'); addBtn.className = 'text-xs font-bold text-violet-700 hover:underline'; addBtn.textContent = '+ Thêm phương án'; addBtn.onclick = () => { vbRows.push({ text: '', checked: false }); renderVisualFields(); }; box.appendChild(addBtn);
+      } else if (type === 'fill') {
+        box.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"><div><label class="block text-[11px] font-bold text-slate-600 mb-1">Đáp án chính</label><input id="vbFillMain" type="text" value="${vbRows.main || ''}" placeholder="Ví dụ: 0 hoặc 4" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs" /></div><div><label class="block text-[11px] font-bold text-slate-600 mb-1">Các cách viết khác (cách dấu phẩy)</label><input id="vbFillAlt" type="text" value="${vbRows.alt || ''}" placeholder="Ví dụ: không, zero" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs" /></div></div>`;
+        box.querySelector('#vbFillMain').oninput = (e) => { vbRows.main = e.target.value; }; box.querySelector('#vbFillAlt').oninput = (e) => { vbRows.alt = e.target.value; };
+      } else if (type === 'match') {
+        box.innerHTML = '<div class="text-[11px] font-bold text-slate-600 mb-1">Nhập các cặp nối đúng (Trái ↔ Phải):</div>';
+        vbRows.forEach((p, i) => { const row = document.createElement('div'); row.className = 'grid grid-cols-2 gap-2'; row.innerHTML = `<input type="text" value="${(p.left || '').replace(/"/g, '&quot;')}" placeholder="Vế trái ${i + 1}..." class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /><input type="text" value="${(p.right || '').replace(/"/g, '&quot;')}" placeholder="Vế phải ${i + 1}..." class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />`; const ins = row.querySelectorAll('input'); ins[0].oninput = (e) => { p.left = e.target.value; }; ins[1].oninput = (e) => { p.right = e.target.value; }; box.appendChild(row); });
+        const addBtn = document.createElement('button'); addBtn.className = 'text-xs font-bold text-sky-700 hover:underline'; addBtn.textContent = '+ Thêm cặp'; addBtn.onclick = () => { vbRows.push({ left: '', right: '' }); renderVisualFields(); }; box.appendChild(addBtn);
+      } else if (type === 'classify') {
+        box.innerHTML = '<div class="text-[11px] font-bold text-slate-600 mb-1">Nhập từng mục và tên nhóm chứa mục đó:</div>';
+        vbRows.forEach((r, i) => { const row = document.createElement('div'); row.className = 'grid grid-cols-2 gap-2'; row.innerHTML = `<input type="text" value="${(r.item || '').replace(/"/g, '&quot;')}" placeholder="Tên mục ${i + 1}..." class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" /><input type="text" value="${(r.cat || '').replace(/"/g, '&quot;')}" placeholder="Thuộc nhóm..." class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />`; const ins = row.querySelectorAll('input'); ins[0].oninput = (e) => { r.item = e.target.value; }; ins[1].oninput = (e) => { r.cat = e.target.value; }; box.appendChild(row); });
+        const addBtn = document.createElement('button'); addBtn.className = 'text-xs font-bold text-emerald-700 hover:underline'; addBtn.textContent = '+ Thêm mục'; addBtn.onclick = () => { vbRows.push({ item: '', cat: '' }); renderVisualFields(); }; box.appendChild(addBtn);
+      } else if (type === 'order') {
+        box.innerHTML = '<div class="text-[11px] font-bold text-slate-600 mb-1">Nhập theo ĐÚNG THỨ TỰ Bước 1 → N:</div>';
+        vbRows.forEach((txt, i) => { const row = document.createElement('div'); row.className = 'flex items-center gap-2'; row.innerHTML = `<span class="text-xs font-extrabold text-sky-800 w-14">Bước ${i + 1}:</span><input type="text" value="${(txt || '').replace(/"/g, '&quot;')}" placeholder="Nội dung bước ${i + 1}..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />`; row.querySelector('input').oninput = (e) => { vbRows[i] = e.target.value; }; box.appendChild(row); });
+        const addBtn = document.createElement('button'); addBtn.className = 'text-xs font-bold text-sky-700 hover:underline'; addBtn.textContent = '+ Thêm bước'; addBtn.onclick = () => { vbRows.push(''); renderVisualFields(); }; box.appendChild(addBtn);
+      }
+    }
+    function resetVisualBuilder() { document.getElementById('qfPrompt').value = ''; document.getElementById('qfHint').value = ''; document.getElementById('qfExplain').value = ''; onVisualTypeChange(); }
+    function saveVisualQuestion() {
+      const set = getSelectedAdminSet(), level = document.getElementById('qfLevel').value, type = document.getElementById('qfType').value;
+      const prompt = document.getElementById('qfPrompt').value.trim(), hint = document.getElementById('qfHint').value.trim(), explain = document.getElementById('qfExplain').value.trim();
+      if (!prompt) { showToast('Hãy nhập nội dung câu hỏi.'); return; }
+      const q = { id: 'Q-' + Date.now(), level, type, prompt, hint, explain };
+      if (type === 'mcq') { q.options = vbRows.map((x) => x.trim() || '...'); q.answer = vbCorrectMcq; }
+      else if (type === 'tf4') { q.statements = vbRows.map((r, i) => r.text.trim() || `Mệnh đề ${i + 1}`); q.answers = vbRows.map((r) => Boolean(r.ok)); }
+      else if (type === 'multi') { const clean = vbRows.filter((r) => r.text.trim()); q.options = clean.map((r) => r.text.trim()); q.answers = clean.map((r, idx) => (r.checked ? idx : -1)).filter((i) => i >= 0); }
+      else if (type === 'fill') { q.answer = (vbRows.main || '').trim(); q.options = [q.answer, ...(vbRows.alt || '').split(',').map((s) => s.trim()).filter(Boolean)]; }
+      else if (type === 'match') { const clean = vbRows.filter((p) => p.left.trim() && p.right.trim()); q.left = clean.map((p) => p.left.trim()); q.right = clean.map((p) => p.right.trim()); q.pairs = clean.map((_, i) => i); }
+      else if (type === 'classify') { const cats = [], items = []; vbRows.filter((r) => r.item.trim() && r.cat.trim()).forEach((r) => { const c = r.cat.trim(); if (!cats.includes(c)) cats.push(c); items.push({ text: r.item.trim(), cat: cats.indexOf(c) }); }); q.categories = cats; q.items = items; }
+      else if (type === 'order') { q.items = vbRows.map((s) => s.trim()).filter(Boolean); }
+      set.questions.push(q); resetVisualBuilder(); renderAdminQuickTable(); SoundEngine.correct(); showToast('Đã lưu câu hỏi mới!');
+    }
+    function renderAdminQuickTable() {
+      const sel = document.getElementById('adminSetSelect'); sel.innerHTML = '';
+      questionSets.forEach((s) => { const o = document.createElement('option'); o.value = s.id; o.textContent = `${s.name} (${s.questions.length} câu)`; if (s.id === adminSelectedSetId) o.selected = true; sel.appendChild(o); });
+      const set = getSelectedAdminSet(), mBox = document.getElementById('activeSetModesBox'); mBox.innerHTML = '<span class="font-bold text-slate-600">Áp dụng cho:</span>';
+      Object.keys(MODE_LABELS).forEach((m) => { const lbl = document.createElement('label'); lbl.className = 'inline-flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-sky-200 cursor-pointer font-semibold'; lbl.innerHTML = `<input type="checkbox" ${set.modes.includes(m) ? 'checked' : ''} class="accent-sky-700" /> ${MODE_LABELS[m]}`; lbl.querySelector('input').onchange = (e) => { if (e.target.checked) { if (!set.modes.includes(m)) set.modes.push(m); } else set.modes = set.modes.filter((x) => x !== m); showToast('Đã cập nhật chế độ.'); }; mBox.appendChild(lbl); });
+      const list = document.getElementById('adminQuickList'); list.innerHTML = '';
+      set.questions.forEach((q, idx) => { const row = document.createElement('div'); row.className = 'p-2.5 rounded-xl border border-slate-200 bg-white flex items-start justify-between gap-2'; row.innerHTML = `<div class="min-w-0 text-xs"><div class="font-bold text-slate-900 truncate">${idx + 1}. [${q.level}] (${TYPE_LABELS[q.type] || q.type}) ${q.prompt}</div></div><button onclick="deleteAdminQuestion('${q.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold shrink-0">Xóa</button>`; list.appendChild(row); });
+      if (!vbRows || (Array.isArray(vbRows) && vbRows.length === 0)) onVisualTypeChange(); else renderVisualFields();
+    }
+    function createNewQuestionSet() { const name = 'Bộ câu hỏi ' + (questionSets.length + 1), id = 'SET-' + Date.now(); questionSets.push({ id, name, modes: ['crypto', 'mole', 'siege', 'sabotage'], questions: [] }); adminSelectedSetId = id; renderAdminQuickTable(); }
+    function deleteAdminQuestion(qId) { const set = getSelectedAdminSet(); set.questions = set.questions.filter((x) => x.id !== qId); renderAdminQuickTable(); }
+
+    function downloadCsvTemplate() {
+      const header = 'MucDo,Dang,CauHoi,PhuongAn_CachBangChamPhay,DapAnDung,GoiY\n';
+      const rows = [
+        'Biết,mcq,"Quá trình nhường e là gì?","Quá trình oxi hóa;Quá trình khử;Trung hòa;Điện li",1,"Khử cho, o nhận"',
+        'Biết,fill,"SOH của đơn chất?","0;không",0,"Trung hòa điện"',
+        'Hiểu,tf4,"Xét 4 mệnh đề...","Ý a;Ý b;Ý c;Ý d","Đ;S;Đ;Đ","Xét sự đổi SOH"',
+        'Biết,multi,"Chọn ý đúng chất khử","Nhường e;Tăng SOH;Nhận e;Giảm SOH","1;2","Cho electron"'
+      ].join('\n');
+      const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'mau-excel-chem-breach-3d.csv'; a.click(); URL.revokeObjectURL(url);
+    }
+    function loadImportFile(event) { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { document.getElementById('bulkImportArea').value = String(reader.result || ''); parseBulkImport(); }; reader.readAsText(file, 'utf-8'); }
+    function parseBulkImport() {
+      const raw = document.getElementById('bulkImportArea').value.trim(), preview = document.getElementById('bulkPreviewBox'); preview.innerHTML = ''; parsedBulkPreview = []; if (!raw) return;
+      if (/^Câu\s+\d+/im.test(raw)) {
+        raw.split(/(?=^Câu\s+\d+)/gim).map((b) => b.trim()).filter(Boolean).forEach((blk, idx) => {
+          const lines = blk.split('\n').map((l) => l.trim()).filter(Boolean), prompt = lines[0].replace(/^Câu\s+\d+[:.)\s]*/i, '').trim(), opts = []; let ansIdx = 0, hint = '';
+          lines.slice(1).forEach((l) => { if (/^[A-D][.)]\s*/i.test(l)) opts.push(l.replace(/^[A-D][.)]\s*/i, '').trim()); else if (/^Đáp án[:\s]*/i.test(l)) ansIdx = Math.max(0, ['A', 'B', 'C', 'D'].indexOf(l.replace(/^Đáp án[:\s]*/i, '').trim().toUpperCase().charAt(0))); else if (/^Gợi ý[:\s]*/i.test(l)) hint = l.replace(/^Gợi ý[:\s]*/i, '').trim(); });
+          if (prompt && opts.length >= 2) parsedBulkPreview.push({ id: 'W-' + Date.now() + '-' + idx, level: 'Hiểu', type: 'mcq', prompt, options: opts, answer: ansIdx, hint, explain: '' });
+        });
+      } else {
+        raw.split('\n').map((l) => l.trim()).filter(Boolean).forEach((line, idx) => {
+          if (idx === 0 && line.toLowerCase().includes('mucdo')) return;
+          const parts = line.split(line.includes('\t') ? '\t' : ',').map((p) => p.replace(/^"|"$/g, '').trim());
+          if (parts.length >= 5) {
+            const [level, typeRaw, prompt, optsRaw, ansRaw, hint = ''] = parts, type = ['mcq', 'tf4', 'multi', 'fill'].includes(typeRaw) ? typeRaw : 'mcq', opts = optsRaw.split(';').map((x) => x.trim()).filter(Boolean);
+            const q = { id: 'CSV-' + Date.now() + '-' + idx, level: level || 'Biết', type, prompt, hint, explain: '' };
+            if (type === 'fill') { q.options = opts; q.answer = ansRaw || opts[0]; } else if (type === 'tf4') { q.statements = opts; q.answers = ansRaw.split(';').map((s) => s.toUpperCase().startsWith('Đ')); } else if (type === 'multi') { q.options = opts; q.answers = ansRaw.split(';').map((n) => (parseInt(n, 10) || 1) - 1); } else { q.options = opts; q.answer = Math.max(0, (parseInt(ansRaw, 10) || 1) - 1); }
+            parsedBulkPreview.push(q);
+          }
+        });
+      }
+      parsedBulkPreview.forEach((q, i) => { preview.innerHTML += `<div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200"><strong>${i + 1}. [${q.level} | ${q.type}]</strong> ${q.prompt}</div>`; });
+      document.getElementById('confirmBulkImportBtn').classList.toggle('hidden', parsedBulkPreview.length === 0);
+    }
+    function confirmBulkImport() { const set = getSelectedAdminSet(); set.questions.push(...parsedBulkPreview); const n = parsedBulkPreview.length; parsedBulkPreview = []; document.getElementById('bulkPreviewBox').innerHTML = ''; document.getElementById('confirmBulkImportBtn').classList.add('hidden'); document.getElementById('bulkImportArea').value = ''; SoundEngine.correct(); showToast(`Đã nhập ${n} câu hỏi!`); }
+
+    function toggleImmediateTrapRule(val) { immediateTrapEnabled = val; renderModeBanner(); updateTrapButtonUI(); }
+    function renderAdminConfig() {
+      document.getElementById('cfgImmediateTrap').checked = immediateTrapEnabled;
+      document.getElementById('cfgMaxStealCap').value = maxStealCap;
+      const tList = document.getElementById('adminTeamsList'); tList.innerHTML = '';
+      teams.forEach((t, idx) => { const div = document.createElement('div'); div.className = 'p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2'; div.innerHTML = `<input type="color" value="${t.color}" class="w-7 h-7 rounded cursor-pointer border-0" /><input type="text" value="${t.name}" class="flex-1 px-2 py-1 rounded border border-slate-300 text-xs font-bold" /><button class="px-2 py-1 rounded bg-rose-100 text-rose-700 text-[11px] font-bold">Xóa</button>`; div.querySelector('input[type="color"]').onchange = (e) => { t.color = e.target.value; renderRoster(); renderNetworkMap(); }; div.querySelector('input[type="text"]').onchange = (e) => { t.name = e.target.value.trim() || t.name; renderRoster(); renderModeBanner(); }; div.querySelector('button').onclick = () => { if (teams.length <= 2) return; teams.splice(idx, 1); currentTurn = 0; renderAdminConfig(); renderRoster(); renderNetworkMap(); }; tList.appendChild(div); });
+      const gList = document.getElementById('adminMoleGroupsList'); gList.innerHTML = '';
+      moleGroups.forEach((g, gIdx) => { const locked = g.members.filter((m) => m.roleViewed); const div = document.createElement('div'); div.className = 'p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5'; div.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-violet-900">${g.name} (${g.size} HS, ${g.spyCount} gián điệp, Scan: ${g.scanPoints})</span><button onclick="adminRemoveMoleGroup(${gIdx})" class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[11px] font-bold">Xóa</button></div><div class="flex flex-wrap gap-1">${locked.map((m) => `<button onclick="adminUnlockMemberRole(${gIdx}, '${m.id}')" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-bold">🔓 Mở lại vai ${m.name}</button>`).join('') || '<span class="text-[11px] text-slate-400">Chưa có thành viên nào khóa vai.</span>'}</div>`; gList.appendChild(div); });
+      const nList = document.getElementById('adminNodesList'); nList.innerHTML = '';
+      nodes.forEach((n, idx) => { const div = document.createElement('div'); div.className = 'p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2'; div.innerHTML = `<input type="text" value="${n.code}" class="flex-1 px-2 py-1 rounded border border-slate-300 text-xs font-bold" /><select class="px-1.5 py-1 rounded border border-slate-300 text-[11px] font-semibold"><option value="Biết" ${n.level === 'Biết' ? 'selected' : ''}>Biết</option><option value="Hiểu" ${n.level === 'Hiểu' ? 'selected' : ''}>Hiểu</option><option value="Vận dụng" ${n.level === 'Vận dụng' ? 'selected' : ''}>Vận dụng</option></select><button class="px-2 py-1 rounded bg-rose-100 text-rose-700 text-[11px] font-bold">Xóa</button>`; div.querySelector('input').onchange = (e) => { n.code = e.target.value.trim() || n.code; renderNetworkMap(); }; div.querySelector('select').onchange = (e) => { n.level = e.target.value; renderNetworkMap(); }; div.querySelector('button').onclick = () => { if (nodes.length <= 2) return; nodes.splice(idx, 1); renderAdminConfig(); renderNetworkMap(); }; nList.appendChild(div); });
+    }
+    function adminAddTeam() { const i = teams.length; teams.push(makeTeam('T' + Date.now(), `Đội ${i + 1}`, COLOR_PALETTE[i % COLOR_PALETTE.length])); renderAdminConfig(); renderRoster(); }
+    function adminAddMoleGroup() { moleGroups.push(createMoleGroup(`Nhóm ${moleGroups.length + 1}`, parseInt(document.getElementById('newGroupSize').value, 10) || 6, parseInt(document.getElementById('newGroupSpies').value, 10) || 2)); renderAdminConfig(); renderRoster(); }
+    function adminRemoveMoleGroup(idx) { if (moleGroups.length <= 1) return; moleGroups.splice(idx, 1); activeMoleGroupIdx = 0; renderAdminConfig(); renderRoster(); }
+    function adminUnlockMemberRole(gIdx, id) { const m = moleGroups[gIdx]?.members.find((x) => x.id === id); if (m) { m.roleViewed = false; showToast(`Đã mở lại vai cho ${m.name}`); } renderAdminConfig(); renderRoster(); }
+    function adminAddNode() { const i = nodes.length + 1; nodes.push({ id: 'NODE-' + Date.now(), code: 'NODE-X' + i, subnet: i % 3 === 0 ? 3 : i % 2 === 0 ? 2 : 1, x: 150 + (i * 75) % 520, y: 100 + (i * 55) % 160, level: 'Hiểu', breached: false, ownerIdx: null, trap: false }); renderAdminConfig(); renderNetworkMap(); }
+
+    function restoreDefaultBank() { questionSets = buildDefaultSets(); adminSelectedSetId = 'SET-1'; lessonTitle = DEFAULT_LESSON_TITLE; document.getElementById('adminTitleInput').value = lessonTitle; document.getElementById('adminJsonArea').value = JSON.stringify({ title: lessonTitle, maxStealCap, sets: questionSets }, null, 2); document.getElementById('lessonTitleDisplay').textContent = lessonTitle; showToast('Đã khôi phục đề mẫu Bài 15.'); }
+    function exportJsonPackage() { const blob = new Blob([JSON.stringify({ title: lessonTitle, maxStealCap, sets: questionSets }, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'chem-breach-3d-package.json'; a.click(); URL.revokeObjectURL(url); }
+    function importJsonPackage(event) { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { document.getElementById('adminJsonArea').value = String(reader.result || ''); saveJsonPackage(); }; reader.readAsText(file, 'utf-8'); }
+    function saveJsonPackage() {
+      try {
+        const data = JSON.parse(document.getElementById('adminJsonArea').value); if (!Array.isArray(data.sets) || data.sets.length === 0) throw new Error();
+        questionSets = data.sets; adminSelectedSetId = questionSets[0].id;
+        if (typeof data.maxStealCap === 'number') maxStealCap = data.maxStealCap;
+        if (data.title) { lessonTitle = data.title; document.getElementById('lessonTitleDisplay').textContent = lessonTitle; }
+        SoundEngine.correct(); document.getElementById('jsonValidationMsg').textContent = '✓ Đã lưu gói JSON thành công.';
+        currentQuestion = pickQuestion(); prepareQuestionDraft(currentQuestion); renderChallenge();
+      } catch { SoundEngine.wrong(); document.getElementById('jsonValidationMsg').textContent = '❌ Lỗi cú pháp JSON.'; }
+    }
+
+    // BOOTSTRAP
+    window.addEventListener('load', () => {
+      initMoleGroups();
+      onVisualTypeChange();
+      Reactor3D.init();
+      currentQuestion = pickQuestion();
+      prepareQuestionDraft(currentQuestion);
+      renderNetworkMap();
+      renderModeBanner();
+      renderRoster();
+      renderChallenge();
+      syncReactorHud();
+      startTimer();
+      addLog('Hệ thống <strong>CHEM-BREACH 3D</strong> đã sẵn sàng: đầy đủ luật <strong>Khiên / Cướp / EMP 150 / Trace 50–75–100%</strong>, 4 chế độ chơi, 12 câu hỏi (7 dạng).');
+    });
+  </script>
+</body>
+</html>
