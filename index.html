@@ -1920,12 +1920,20 @@ function joinMoleGroupMobile() {
   fbDb.ref(`chem_breach/${room}/state`).on('value', (snap) => {
     const st = snap.val();
     if (!st || !st.moleGroups) return;
+    mobileState.lastMoleState = st;
+    if (st.moleGroups[groupId]) {
+      moleGroupsState[groupId] = st.moleGroups[groupId];
+    }
     renderMobileMoleRoles(st.moleGroups[groupId], st);
   });
 }
 
 function renderMobileMoleRoles(grp, fullState) {
-  if (!grp) return;
+  if (!grp) {
+    const fallback = moleGroupsState[mobileState.moleGroupId] || Object.values(moleGroupsState)[0];
+    if (!fallback) return;
+    grp = fallback;
+  }
   document.getElementById('mcMoleActiveGroupTitle').textContent = `${getMoleGroupDisplayName(grp)} • Scan: ${grp.scan||0} • Vàng: ${grp.gold||0}`;
   const spyCnt = grp.members.filter(m => m.isSpy).length;
   document.getElementById('mcMoleSpyCountPill').textContent = `Vòng ${fullState?.moleRound||1}`;
@@ -1966,21 +1974,24 @@ function renderMobileMoleRoles(grp, fullState) {
 }
 
 function mcViewMoleRole(groupId, memberId) {
-  const grp = moleGroupsState[groupId];
-  const m = grp?.members.find(x => x.id === memberId);
-  if (!m || m.roleViewed) return;
-  m.roleViewed = true;
-  if (fbDb && mobileState.roomCode) {
-    fbDb.ref(`chem_breach/${mobileState.roomCode}/actions`).push({
-      type: 'mole_view_role', groupId, memberId, ts: Date.now()
-    });
+  // Lấy dữ liệu nhóm từ snapshot Firebase mới nhất nếu có, dự phòng sang moleGroupsState
+  const liveGrp = mobileState.lastMoleState?.moleGroups?.[groupId];
+  const grp = liveGrp || moleGroupsState[groupId];
+  const m = grp?.members?.find(x => x.id === memberId);
+  if (!m || m.roleViewed) {
+    showToast("Vai này đã khóa hoặc chưa có dữ liệu nhóm!");
+    return;
   }
+  // Chỉ đánh dấu đã xem khi học sinh bấm "Đã nhớ & Khóa vai", KHÔNG khóa ngay khi mở thẻ
   pendingRoleMemberId = memberId;
+  mobileState.pendingRoleGroupId = groupId;
   document.getElementById('roleModalTitle').textContent = `Thân phận bí mật — ${m.name}`;
   document.getElementById('roleModalBody').innerHTML = m.isSpy
     ? `<strong style="color:var(--rose);">🕵️ BẠN LÀ GIÁN ĐIỆP</strong><div class="muted mt-2">Cố tình dẫn dụ nhóm chọn sai để phá hoại!</div>`
     : `<strong style="color:var(--emerald);">🧪 BẠN LÀ NHÀ KHOA HỌC</strong><div class="muted mt-2">Giải đúng câu hỏi kiếm Scan & loại Gián điệp!</div>`;
-  document.getElementById('roleModal').classList.remove('hidden');
+  const modal = document.getElementById('roleModal');
+  modal.style.zIndex = '1250';
+  modal.classList.remove('hidden');
 }
 
 function renderMoleList() {
@@ -2018,7 +2029,26 @@ function renderMoleList() {
 }
 
 function confirmLockRole() {
+  const memberId = pendingRoleMemberId;
+  const groupId = mobileState.pendingRoleGroupId || mobileState.moleGroupId || activeMoleGroupId;
+  if (memberId && groupId) {
+    const liveGrp = mobileState.lastMoleState?.moleGroups?.[groupId];
+    const grp = liveGrp || moleGroupsState[groupId];
+    const m = grp?.members?.find(x => x.id === memberId);
+    if (m) m.roleViewed = true;
+    if (moleGroupsState[groupId]) {
+      const lm = moleGroupsState[groupId].members?.find(x => x.id === memberId);
+      if (lm) lm.roleViewed = true;
+    }
+    if (fbDb && mobileState.roomCode) {
+      fbDb.ref(`chem_breach/${mobileState.roomCode}/actions`).push({
+        type: 'mole_view_role', groupId, memberId, ts: Date.now()
+      });
+    }
+    if (liveGrp) renderMobileMoleRoles(liveGrp, mobileState.lastMoleState);
+  }
   pendingRoleMemberId = null;
+  mobileState.pendingRoleGroupId = null;
   closeModal('roleModal');
   renderMoleList();
 }
@@ -3273,7 +3303,14 @@ function handleRemoteTeamAction(act) {
     if (grp) {
       grp.joined = true;
       grp.customName = String(act.customName || '').trim().slice(0, 28);
-      grp.members = buildMembersWithAutoSpy(act.members || []);
+      const existing = grp.members || [];
+      const incoming = buildMembersWithAutoSpy(act.members || []);
+      // Preserve roleViewed if same member name already viewed
+      incoming.forEach(m => {
+        const prev = existing.find(x => x.name === m.name && x.roleViewed);
+        if (prev) m.roleViewed = true;
+      });
+      grp.members = incoming;
       renderMoleGroupSelector();
       renderMoleList();
       pushHostStateToFirebase();
@@ -3357,7 +3394,10 @@ function enterMobileControllerMode(roomOverride, gameOverride) {
   document.getElementById('mcRoomInput').value = roomOverride || syncRoomCode || '';
   document.getElementById('mcRoomBadge').textContent = roomOverride ? `Mã phòng: ${roomOverride}` : 'Nhập mã phòng từ máy chiếu GV';
   const sel = document.getElementById('mcTeamSelect');
-  sel.innerHTML = configTeams.map((t, i) => `<option value="T${i}">${t.name}</option>`).join('');
+  if (sel) sel.innerHTML = configTeams.map((t, i) => `<option value="T${i}">${t.name}</option>`).join('');
+  const msel = document.getElementById('mcMoleGroupSelect');
+  if (msel) msel.innerHTML = configGroups.map((grp, i) => `<option value="${grp.id}">${grp.name || 'Bàn ' + (i+1)}</option>`).join('');
+  renderMoleInputsMobile();
 }
 
 function leaveMobileController() {
@@ -3373,6 +3413,12 @@ function joinMobileTeam() {
   mobileState.roomCode = room;
   mobileState.teamId = teamId;
   mobileState.customName = customName;
+  const chosenCfg = configTeams[Number(String(teamId).replace('T',''))] || configTeams[0];
+  if (chosenCfg) {
+    document.getElementById('mcTeamName').textContent = customName ? `${chosenCfg.name}: ${customName}` : chosenCfg.name;
+    document.getElementById('mcTeamName').style.color = chosenCfg.color || 'var(--primary-dark)';
+    document.getElementById('mcTeamCard').style.borderColor = chosenCfg.color || 'var(--primary)';
+  }
 
   if (!fbDb) {
     const raw = localStorage.getItem('cb3d_firebase_cfg') || DEFAULT_FIREBASE_CONFIG_STR;
