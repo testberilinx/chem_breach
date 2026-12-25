@@ -784,7 +784,7 @@
         <div id="mcActionArea" class="hidden">
           <div class="muted" style="text-align:center;margin-bottom:8px;">🎯 Đội bạn vừa trả lời <b>ĐÚNG</b>! Hãy thao tác bí mật ngay trên điện thoại (máy chiếu GV không hiện Khiên):</div>
           <div style="display:flex;flex-direction:column;gap:8px;" id="mcActionButtons"></div>
-          <button class="emerald mt-3" style="width:100%;padding:12px;" onclick="mcFinishTurn()">✓ Xong & Chuyển đội tiếp theo ➔</button>
+          <button id="mcFinishTurnBtn" class="emerald mt-3" style="width:100%;padding:12px;" onclick="mcFinishTurn()">✓ Xong & Chuyển đội tiếp theo ➔</button>
         </div>
       </div>
 
@@ -1287,6 +1287,11 @@ function resetCrypto() {
   stealWinnerTeamIdx = null;
   stealOriginTeamIdx = null;
   usedCorrectQIds = new Set();
+  usedQuestionIds = new Set();
+  clearInterval(stealCountdownInterval);
+  stealCountdownLeft = settings.stealWindowSec || 15;
+  mcPendingAdvance = false;
+  releaseMcVoiceLock();
   updateMaxRoundsUI();
   document.getElementById('cryptoActionBar').classList.add('hidden');
   renderCryptoBoard();
@@ -2776,6 +2781,8 @@ function pushHostStateToFirebase() {
     lastCorrectLevel: cryptoLastCorrectLevel,
     mainActionUsed: cryptoMainActionUsed,
     empUsed: cryptoEmpUsed,
+    voiceBusy: !!mcVoiceBusy,
+    voiceLockUntil: mcVoiceLockUntil || 0,
     maxSteal: settings.maxSteal,
     teams: cryptoTeams.map(t => ({
       id: t.id,
@@ -2976,6 +2983,12 @@ function renderMobileControllerUI(st) {
       html += `<button class="amber" disabled style="padding:12px;text-align:left;">⚡ Phá khiên EMP (150 Coin)</button>`;
     }
     document.getElementById('mcActionButtons').innerHTML = html;
+    const remoteBusy = !!(st.voiceBusy || (st.voiceLockUntil && Date.now() < st.voiceLockUntil));
+    const fBtn = document.getElementById('mcFinishTurnBtn');
+    if (fBtn) {
+      fBtn.disabled = remoteBusy;
+      fBtn.textContent = remoteBusy ? '🔊 Đang đọc thông báo...' : '✓ Xong & Chuyển đội tiếp theo ➔';
+    }
   } else {
     actionArea.classList.add('hidden');
     turnState.classList.remove('hidden');
@@ -3226,6 +3239,7 @@ let mcHideTimer = null;
 
 let mcVoiceEnabled = true;
 let mcVoiceBusy = false;
+let mcVoiceLockUntil = 0;
 let mcVoiceGuardTimer = null;
 let mcPendingAdvance = false;
 
@@ -3250,7 +3264,9 @@ function releaseMcVoiceLock() {
   clearTimeout(mcVoiceGuardTimer);
   mcVoiceGuardTimer = null;
   mcVoiceBusy = false;
+  mcVoiceLockUntil = 0;
   setMcTurnButtonsLock(false);
+  pushHostStateToFirebase();
   if (mcPendingAdvance && cryptoAwaitingAction) {
     mcPendingAdvance = false;
     advanceCryptoTurn();
@@ -3292,11 +3308,13 @@ function speakMcVietnamese(text, tone = 'normal', lockTurnAdvance = false) {
     const delay = tone === 'mock' ? 380 : 60;
     if (lockTurnAdvance) {
       mcVoiceBusy = true;
+      const estMs = Math.max(2600, Math.min(9500, clean.length * 95 + delay + 1100));
+      mcVoiceLockUntil = Date.now() + estMs;
       setMcTurnButtonsLock(true);
-      const estMs = Math.max(2200, Math.min(9000, clean.length * 85 + delay + 900));
+      pushHostStateToFirebase();
       clearTimeout(mcVoiceGuardTimer);
       mcVoiceGuardTimer = setTimeout(releaseMcVoiceLock, estMs);
-      utter.onend = () => releaseMcVoiceLock();
+      utter.onend = () => setTimeout(releaseMcVoiceLock, 200);
       utter.onerror = () => releaseMcVoiceLock();
     }
     setTimeout(() => {
