@@ -885,6 +885,38 @@
   </div>
 </div>
 
+
+<!-- MODAL: FINAL LEADERBOARD (AUTO ON END OF FINAL ROUND) -->
+<div class="modal-backdrop hidden" id="finalBoardModal" style="z-index:1150;">
+  <div class="modal" style="max-width:740px;border:3px solid var(--primary);box-shadow:0 28px 80px rgba(15,23,42,0.42);">
+    <div class="modal-head">
+      <div>
+        <div class="pill" style="margin-bottom:4px;">CRYPTO BREACH • TỔNG KẾT CHUNG CUỘC</div>
+        <h3 style="font-size:1.45rem;margin:0;">🏆 BẢNG XẾP HẠNG CHUNG CUỘC</h3>
+      </div>
+      <div class="row">
+        <button class="emerald" onclick="closeModal('finalBoardModal');resetCrypto();">↻ Ván mới</button>
+        <button onclick="closeModal('finalBoardModal')">Đóng</button>
+      </div>
+    </div>
+    <div id="finalWinnerBanner" style="padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#e0f2fe,#ede9fe);border:1.5px solid #7dd3fc;margin-bottom:14px;text-align:center;font-size:1.15rem;font-weight:800;color:var(--primary-dark);"></div>
+    <div class="table-wrap">
+      <table style="font-size:1rem;">
+        <thead>
+          <tr>
+            <th style="width:90px;">Hạng</th>
+            <th>Đội thi đấu</th>
+            <th style="text-align:right;">Coin</th>
+            <th style="text-align:right;">Trace</th>
+            <th>Trạng thái</th>
+          </tr>
+        </thead>
+        <tbody id="finalBoardBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1061,6 +1093,7 @@ let cryptoMainActionUsed = false;
 let cryptoEmpUsed = false;
 let cryptoGameEnded = false;
 let usedCorrectQIds = new Set();
+let usedQuestionIds = new Set();
 
 // Mole Hunt state
 let moleGroupsState = {};
@@ -1121,9 +1154,6 @@ function endCryptoGame(manual = false) {
   cryptoAwaitingAction = false;
   cryptoMainActionUsed = false;
   cryptoEmpUsed = false;
-  cryptoGameEnded = false;
-  usedCorrectQIds = new Set();
-  updateMaxRoundsUI();
   document.getElementById('cryptoActionBar').classList.add('hidden');
   cryptoTeams.forEach(t => { t.publicCoin = t.coin; });
   renderCryptoBoard();
@@ -1131,8 +1161,30 @@ function endCryptoGame(manual = false) {
   pushHostStateToFirebase();
   const sorted = [...cryptoTeams].sort((a,b) => b.coin - a.coin);
   const winner = sorted[0];
-  logSys(`🏁 <b>TRÒ CHƠI KẾT THÚC${manual ? ' (GV dừng sớm)' : ''}!</b> Đã mở bảng xếp hạng công khai đầy đủ Coin & Trace. Đội dẫn đầu: <b>${winner ? winner.name : ''}</b> (${winner ? winner.coin : 0} Coin).`);
-  showToast(`🏁 Kết thúc trò chơi! Mở bảng xếp hạng đầy đủ Coin & Trace.`);
+  const banner = document.getElementById('finalWinnerBanner');
+  if (banner && winner) {
+    banner.innerHTML = `🥇 Quán quân: <b>${winner.name}</b> — ${winner.coin} Coin • Trace ${winner.trace}%${manual ? ' (GV kết thúc sớm)' : ' (Hoàn tất đủ vòng)'}`;
+  }
+  const tbody = document.getElementById('finalBoardBody');
+  if (tbody) {
+    let rank = 1;
+    tbody.innerHTML = sorted.map((t, i) => {
+      if (i > 0 && t.coin < sorted[i - 1].coin) rank = i + 1;
+      const medal = rank === 1 ? '🥇 Hạng 1' : rank === 2 ? '🥈 Hạng 2' : rank === 3 ? '🥉 Hạng 3' : `Hạng ${rank}`;
+      const status = t.eliminated ? '<span class="mini-badge danger">☠️ Bị loại</span>' : '<span class="mini-badge info">Hoàn thành</span>';
+      return `<tr>
+        <td><b>${medal}</b></td>
+        <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${t.color};margin-right:6px;"></span><b>${t.name}</b></td>
+        <td style="text-align:right;font-weight:800;color:var(--primary-dark);">${t.coin} Coin</td>
+        <td style="text-align:right;font-weight:700;color:${t.trace>=75?'var(--rose)':'var(--text)'};">${t.trace}%</td>
+        <td>${status}</td>
+      </tr>`;
+    }).join('');
+  }
+  const modal = document.getElementById('finalBoardModal');
+  if (modal) modal.classList.remove('hidden');
+  logSys(`🏁 <b>TRÒ CHƠI KẾT THÚC${manual ? ' (GV dừng sớm)' : ''}!</b> Đã mở bảng xếp hạng chung cuộc đầy đủ Coin & Trace.`);
+  showToast(`🏁 Kết thúc trò chơi!`);
 }
 
 function getActiveSet() { return questionSets.find(s => s.id === activeSetId) || questionSets[0]; }
@@ -1821,7 +1873,7 @@ document.addEventListener('pointerup', () => { dragNodeId = null; });
 
 // ================= QUESTION ENGINE (7 TYPES, ZERO SPOILER ON WRONG) =================
 function pickUnusedQuestion(pool) {
-  const avail = pool.filter(q => !usedCorrectQIds.has(q.id));
+  const avail = pool.filter(q => !usedQuestionIds.has(q.id) && !usedCorrectQIds.has(q.id));
   if (!avail.length) return null;
   return avail[Math.floor(Math.random() * avail.length)];
 }
@@ -1859,6 +1911,7 @@ function loadQuestionByLevel(lv) {
 }
 function renderQuestion(q, node) {
   currentQ = q;
+  if (q && q.id) usedQuestionIds.add(q.id);
   questionSolved = false;
   document.getElementById('qNodeTag').textContent = mode === 'crypto' ? `LƯỢT: ${cryptoTeams[cryptoTurn]?.name || ''}` : `NODE: ${node.code}`;
   const lvTag = document.getElementById('qLevelTag');
