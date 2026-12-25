@@ -404,6 +404,7 @@
         <select id="topSetSelect" onchange="selectPlaySet(this.value)" style="padding:3px 6px;font-size:0.78rem;border-radius:8px;border:1px solid #7dd3fc;background:#fff;font-weight:700;color:var(--primary-dark);"></select>
       </label>
       <button id="btnAudio" class="soft-blue" onclick="toggleAudio()">🔊 Âm thanh: Bật</button>
+      <button id="btnBgm" class="soft-blue" onclick="toggleBgm()">🎵 Nhạc nền: Bật</button>
       <button class="soft-amber" onclick="openRulesModal()">📖 Luật chơi</button>
       <button class="emerald" onclick="openSyncModal()">📱 Kết nối Điện thoại (QR)</button>
       <button class="violet" onclick="openAdminGate()">🔒 Khóa GV (PIN)</button>
@@ -1034,6 +1035,8 @@ const sfx = {
 function toggleAudio() {
   audioEnabled = !audioEnabled;
   document.getElementById('btnAudio').textContent = audioEnabled ? '🔊 Âm thanh: Bật' : '🔇 Âm thanh: Tắt';
+  if (!audioEnabled) stopBgm();
+  else if (bgmEnabled && bgmMode !== 'none') { const m = bgmMode; bgmMode = 'none'; startBgm(m); }
 }
 function showToast(msg) {
   const el = document.getElementById('toast');
@@ -1271,6 +1274,7 @@ function startCryptoGame() {
   const sideBtn = document.getElementById('btnStartCryptoSide');
   if (sideBtn) sideBtn.classList.add('hidden');
   sfx.ok();
+  startBgm('play');
   triggerMcAnnounce(`🚀 Trò chơi CHÍNH THỨC BẮT ĐẦU! Chúc các đội thi đấu thật bùng nổ!`, 3200);
   loadQuestionForNode(selectedNodeId);
   pushHostStateToFirebase();
@@ -1309,6 +1313,7 @@ function endCryptoGame(manual = false) {
       </tr>`;
     }).join('');
   }
+  startBgm('victory');
   triggerMcAnnounce(`🤝 Khoảnh khắc tổng kết — vỗ tay cho tinh thần đấu trí của cả lớp!`, 0);
   const modal = document.getElementById('finalBoardModal');
   if (modal) modal.classList.remove('hidden');
@@ -1350,6 +1355,7 @@ function resetCrypto() {
   cryptoGameEnded = false;
   cryptoGameStarted = false;
   stopQuestionTimer();
+  stopBgm(); bgmMode = 'none';
   stealWindowOpen = false;
   stealLocked = false;
   stealWinnerTeamIdx = null;
@@ -3181,7 +3187,7 @@ function getQuestionTimeBudget(q) {
   const customSec = settings.questionTimerSec || 0;
   if (customSec > 0) return customSec;
   const lv = (q && q.level) || 'Biết';
-  const baseThinkSec = lv === 'Vận dụng' ? 40 : (lv === 'Hiểu' ? 25 : 15);
+  const baseThinkSec = lv === 'Vận dụng' ? 50 : (lv === 'Hiểu' ? 35 : 25);
   // Ước lượng thời gian đọc đề: ~4 ký tự/giây hoặc ~0.25s/từ, tính cả phần đáp án/mệnh đề
   let fullText = (q && q.text) ? String(q.text) : '';
   if (q && Array.isArray(q.options)) fullText += ' ' + q.options.join(' ');
@@ -3393,6 +3399,68 @@ function triggerMcAnnounce(msg, durationMs = 3400) {
         ? '🏆 Tổng kết hoàn tất — chúc mừng các đội đã chiến đấu hết mình!'
         : `🎙️ MC Lõi: ${th.name} (x${th.mult}) • Lượt của ${cur ? cur.name : 'đội'} — hội ý nhanh trước khi chốt!`;
     }, durationMs);
+  }
+}
+
+
+// ================= BACKGROUND MUSIC ENGINE (WEB AUDIO API) =================
+let bgmEnabled = true;
+let bgmMode = 'none'; // 'none' | 'play' | 'victory'
+let bgmTimer = null;
+let bgmStep = 0;
+
+function startBgm(type) {
+  if (!audioEnabled || !bgmEnabled) { bgmMode = type; return; }
+  if (bgmMode === type && bgmTimer) return;
+  stopBgm();
+  bgmMode = type;
+  bgmStep = 0;
+
+  if (type === 'play') {
+    // Upbeat, focused gameshow synth pulse (C minor / pentatonic feel)
+    const bassNotes = [130.81, 130.81, 155.56, 174.61, 196.00, 174.61, 155.56, 146.83];
+    const arpNotes  = [523.25, 622.25, 698.46, 783.99, 698.46, 622.25, 523.25, 466.16];
+    bgmTimer = setInterval(() => {
+      if (!audioEnabled || !bgmEnabled) return;
+      try {
+        ensureAudio();
+        const b = bassNotes[bgmStep % bassNotes.length];
+        const a = arpNotes[bgmStep % arpNotes.length];
+        playTone(b, 0.22, 'triangle', 0.032);
+        if (bgmStep % 2 === 0) playTone(a, 0.14, 'sine', 0.022);
+        bgmStep++;
+      } catch (e) {}
+    }, 340);
+  } else if (type === 'victory') {
+    // Bright celebratory fanfare loop for final leaderboard
+    const fanfare = [523.25, 659.25, 783.99, 1046.50, 783.99, 880.00, 1046.50, 1318.51];
+    bgmTimer = setInterval(() => {
+      if (!audioEnabled || !bgmEnabled) return;
+      try {
+        ensureAudio();
+        const n = fanfare[bgmStep % fanfare.length];
+        playTone(n, 0.28, 'triangle', 0.05);
+        playTone(n / 2, 0.32, 'sine', 0.03);
+        bgmStep++;
+      } catch (e) {}
+    }, 280);
+  }
+}
+
+function stopBgm() {
+  if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+}
+
+function toggleBgm() {
+  bgmEnabled = !bgmEnabled;
+  const btn = document.getElementById('btnBgm');
+  if (btn) btn.textContent = bgmEnabled ? '🎵 Nhạc nền: Bật' : '🔇 Nhạc nền: Tắt';
+  if (!bgmEnabled) {
+    stopBgm();
+  } else if (bgmMode !== 'none') {
+    const m = bgmMode;
+    bgmMode = 'none';
+    startBgm(m);
   }
 }
 
