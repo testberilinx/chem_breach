@@ -471,6 +471,7 @@
         <div class="card-head">
           <h3>Bảng Xếp Hạng (<span id="cryptoRoundLabel">Vòng 1 / 2</span>)</h3>
           <div class="row" style="gap:5px;">
+            <button class="emerald" id="btnStartCryptoSide" style="padding:5px 9px;font-size:0.78rem;" onclick="startCryptoGame()">▶ Bắt đầu</button>
             <button class="rose" style="padding:5px 9px;font-size:0.78rem;" onclick="endCryptoGame(true)">🏁 Kết thúc</button>
             <button style="padding:5px 9px;font-size:0.78rem;" onclick="resetCrypto()">↻ Ván mới</button>
           </div>
@@ -605,6 +606,11 @@
           </div>
         </div>
 
+        <div id="cryptoStartOverlay" style="text-align:center;padding:24px 16px;border-radius:14px;background:linear-gradient(135deg,#e0f2fe,#f5f3ff);border:2px dashed #7dd3fc;margin-bottom:10px;">
+          <div style="font-size:1.1rem;font-weight:800;color:var(--primary-dark);margin-bottom:6px;">⏸ Sẵn sàng trước giờ G — Chưa bắt đầu</div>
+          <div class="muted" style="margin-bottom:14px;">Hãy kết nối phòng QR, kiểm tra bộ đề, số vòng thi và thời gian/câu trước khi bấm Bắt đầu.</div>
+          <button class="emerald" style="padding:12px 28px;font-size:1.05rem;border-radius:12px;box-shadow:0 6px 18px rgba(5,150,105,0.28);" onclick="startCryptoGame()">▶ BẮT ĐẦU TRÒ CHƠI</button>
+        </div>
         <div class="q-text" id="qText">Chọn một Node trên bản đồ mạng hoặc bấm "Đổi câu hỏi" để bắt đầu.</div>
         <div class="q-timer-bar-wrap"><div class="q-timer-bar-fill" id="qTimerBarFill"></div></div>
         <div class="hint-box hidden" id="hintBox"></div>
@@ -1171,6 +1177,7 @@ let cryptoLastCorrectLevel = "Biết";
 let cryptoMainActionUsed = false;
 let cryptoEmpUsed = false;
 let cryptoGameEnded = false;
+let cryptoGameStarted = false;
 let usedCorrectQIds = new Set();
 let usedQuestionIds = new Set();
 
@@ -1226,6 +1233,47 @@ function updateMaxRoundsUI() {
   if (inp2) { inp2.max = maxAllowed; inp2.value = settings.maxRounds; }
   const h2 = document.getElementById('syncMaxRoundsHint');
   if (h2) h2.textContent = hint;
+}
+
+
+function showCryptoStartState() {
+  stopQuestionTimer();
+  const ov = document.getElementById('cryptoStartOverlay');
+  if (ov) ov.classList.remove('hidden');
+  const qText = document.getElementById('qText');
+  if (qText) qText.classList.add('hidden');
+  const qBody = document.getElementById('qBody');
+  if (qBody) qBody.classList.add('hidden');
+  const hintBox = document.getElementById('hintBox');
+  if (hintBox) hintBox.classList.add('hidden');
+  const fb = document.getElementById('feedbackBox');
+  if (fb) fb.innerHTML = '';
+  const barWrap = document.querySelector('.q-timer-bar-wrap');
+  if (barWrap) barWrap.classList.add('hidden');
+  const sideBtn = document.getElementById('btnStartCryptoSide');
+  if (sideBtn) sideBtn.classList.remove('hidden');
+  const timerPill = document.getElementById('qTimerPill');
+  if (timerPill) timerPill.textContent = '⏱ Chờ';
+}
+
+function startCryptoGame() {
+  if (mode !== 'crypto') switchMode('crypto');
+  cryptoGameStarted = true;
+  cryptoGameEnded = false;
+  const ov = document.getElementById('cryptoStartOverlay');
+  if (ov) ov.classList.add('hidden');
+  const qText = document.getElementById('qText');
+  if (qText) qText.classList.remove('hidden');
+  const qBody = document.getElementById('qBody');
+  if (qBody) qBody.classList.remove('hidden');
+  const barWrap = document.querySelector('.q-timer-bar-wrap');
+  if (barWrap) barWrap.classList.remove('hidden');
+  const sideBtn = document.getElementById('btnStartCryptoSide');
+  if (sideBtn) sideBtn.classList.add('hidden');
+  sfx.ok();
+  triggerMcAnnounce(`🚀 Trò chơi CHÍNH THỨC BẮT ĐẦU! Chúc các đội thi đấu thật bùng nổ!`, 3200);
+  loadQuestionForNode(selectedNodeId);
+  pushHostStateToFirebase();
 }
 
 function endCryptoGame(manual = false) {
@@ -1300,6 +1348,8 @@ function resetCrypto() {
   cryptoMainActionUsed = false;
   cryptoEmpUsed = false;
   cryptoGameEnded = false;
+  cryptoGameStarted = false;
+  stopQuestionTimer();
   stealWindowOpen = false;
   stealLocked = false;
   stealWinnerTeamIdx = null;
@@ -1312,7 +1362,8 @@ function resetCrypto() {
   updateTurnChip();
   pushHostStateToFirebase();
   if (arenaInitialized) rebuildArenaTowers();
-  setArenaHudEvent("Ván mới sẵn sàng!");
+  setArenaHudEvent("Ván mới sẵn sàng — bấm Bắt đầu!");
+  if (mode === "crypto") showCryptoStartState();
   logSys("Đã khởi tạo ván mới <b>Crypto Breach</b> (mỗi đội 200 Coin, Hack Mù ẩn khiên).");
 }
 
@@ -1871,7 +1922,16 @@ function switchMode(m) {
   updateSiegeTrapBtn();
   updateTurnChip();
   renderMap();
-  loadQuestionForNode(selectedNodeId);
+  if (m === 'crypto' && !cryptoGameStarted) {
+    showCryptoStartState();
+  } else {
+    const ov = document.getElementById('cryptoStartOverlay');
+    if (ov) ov.classList.add('hidden');
+    const qText = document.getElementById('qText'); if (qText) qText.classList.remove('hidden');
+    const qBody = document.getElementById('qBody'); if (qBody) qBody.classList.remove('hidden');
+    const barWrap = document.querySelector('.q-timer-bar-wrap'); if (barWrap) barWrap.classList.remove('hidden');
+    loadQuestionForNode(selectedNodeId);
+  }
 }
 function updateTurnChip() {
   const el = document.getElementById('turnChip');
@@ -1970,7 +2030,7 @@ function pickUnusedQuestion(pool) {
   return avail[Math.floor(Math.random() * avail.length)];
 }
 function loadQuestionForNode(nodeId, keepIfUnsolved=false) {
-  if (mode === 'crypto' && cryptoGameEnded) return;
+  if (mode === 'crypto' && (cryptoGameEnded || !cryptoGameStarted)) return;
   const pool = getQuestionsForMode(mode);
   if (!pool.length) return;
   const node = nodes.find(n => n.id === nodeId) || nodes[0];
@@ -1984,7 +2044,7 @@ function loadQuestionForNode(nodeId, keepIfUnsolved=false) {
   renderQuestion(q, node);
 }
 function loadNextQuestionForCurrentNode() {
-  if (mode === 'crypto' && cryptoGameEnded) return;
+  if (mode === 'crypto' && (cryptoGameEnded || !cryptoGameStarted)) { showToast('Bấm ▶ BẮT ĐẦU TRÒ CHƠI trước nhé!'); return; }
   const node = nodes.find(n => n.id === selectedNodeId) || nodes[0];
   const pool = getQuestionsForMode(mode);
   if (!pool.length) return;
@@ -2016,7 +2076,7 @@ function renderQuestion(q, node) {
   document.getElementById('feedbackBox').innerHTML = '';
   document.getElementById('btnTeacherReveal').classList.add('hidden');
   updateRoundThemePill();
-  startQuestionTimer();
+  if (!(mode === 'crypto' && !cryptoGameStarted)) startQuestionTimer();
   if (mode === 'crypto' && !cryptoGameEnded) { const cur = cryptoTeams[cryptoTurn]; const th = getRoundTheme(); triggerMcAnnounce(`🎯 Lượt của ${cur ? cur.name : 'đội'} — ${th.sec}s hội ý, sẵn sàng chốt!`, 3200); }
 
   const body = document.getElementById('qBody');
@@ -2864,6 +2924,7 @@ function pushHostStateToFirebase() {
     round: cryptoRound,
     maxRounds: settings.maxRounds,
     gameEnded: cryptoGameEnded,
+    gameStarted: cryptoGameStarted,
     turnIdx: cryptoTurn,
     awaitingAction: cryptoAwaitingAction,
     stealOpen: stealWindowOpen,
@@ -2984,6 +3045,12 @@ function renderMobileControllerUI(st) {
   const turnState = document.getElementById('mcTurnState');
   const actionArea = document.getElementById('mcActionArea');
 
+  if (st.gameStarted === false) {
+    actionArea.classList.add('hidden');
+    turnState.classList.remove('hidden');
+    turnState.innerHTML = `⏳ <b>Chờ giáo viên bấm BẮT ĐẦU TRÒ CHƠI</b> trên máy chiếu...`;
+    return;
+  }
   if (st.gameEnded) {
     actionArea.classList.add('hidden');
     turnState.classList.remove('hidden');
@@ -3324,7 +3391,7 @@ resetCrypto();
 resetSiege();
 initMoleState();
 renderMap();
-loadQuestionForNode('N1');
+showCryptoStartState();
 updateSoloUI();
 </script>
 </body>
