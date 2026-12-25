@@ -850,6 +850,9 @@
         <label class="muted">Chọn đội của bạn:
           <select id="mcTeamSelect" style="width:100%;margin-top:4px;font-weight:700;"></select>
         </label>
+        <label class="muted">Tên nhóm đặt (hiển thị trên máy chiếu: Đội X: [Tên nhóm]):
+          <input type="text" id="mcCustomNameInput" maxlength="28" placeholder="VD: Bão Tố, Nguyên Tử..." style="width:100%;margin-top:4px;" />
+        </label>
         <label class="muted">Mã PIN riêng của đội (nếu GV có đặt, mặc định bỏ trống hoặc 0000):
           <input type="password" id="mcTeamPinInput" maxlength="6" placeholder="PIN đội..." style="width:100%;margin-top:4px;text-align:center;" />
         </label>
@@ -1146,10 +1149,10 @@ let activeSetId = "set_b15";
 
 const TEAM_COLORS = ["#0284c7", "#059669", "#d97706", "#e11d48", "#7c3aed", "#0d9488"];
 let configTeams = [
-  { name: "Đội Alpha", color: "#0284c7" },
-  { name: "Đội Beta", color: "#059669" },
-  { name: "Đội Gamma", color: "#d97706" },
-  { name: "Đội Delta", color: "#e11d48" }
+  { name: "Đội 1", color: "#0284c7" },
+  { name: "Đội 2", color: "#059669" },
+  { name: "Đội 3", color: "#d97706" },
+  { name: "Đội 4", color: "#e11d48" }
 ];
 let configGroups = [
   { id: "G1", name: "Bàn 1", count: 6, spies: 2 },
@@ -1323,6 +1326,14 @@ function endCryptoGame(manual = false) {
   showToast(`🏁 Kết thúc trò chơi!`);
 }
 
+
+function getTeamDisplayName(t) {
+  if (!t) return '';
+  const base = t.name || 'Đội';
+  const custom = (t.customName || '').trim();
+  return custom ? `${base}: ${custom}` : base;
+}
+
 function getActiveSet() { return questionSets.find(s => s.id === activeSetId) || questionSets[0]; }
 function getQuestionsForMode(m) {
   const active = getActiveSet();
@@ -1338,7 +1349,7 @@ function levelClass(lv) { return lv === "Vận dụng" ? "vandung" : lv === "Hi�
 // ================= INIT / RESET MODES =================
 function resetCrypto() {
   cryptoTeams = configTeams.map((t, i) => ({
-    id: "T"+i, name: t.name, color: t.color,
+    id: "T"+i, name: t.name || `Đội ${i+1}`, customName: "", joined: false, color: t.color,
     coin: 200,
     publicCoin: 200,
     trace: 0,
@@ -1473,7 +1484,8 @@ function renderCryptoBoard() {
         <div class="team-top">
           <div class="team-name">
             <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${t.color};"></span>
-            <span>${t.name}</span>
+            <span>${getTeamDisplayName(t)}</span>
+            <span class="mini-badge ${t.joined ? 'info' : ''}">${t.joined ? '🟢 Đã vào phòng' : '⚪ Chưa vào'}</span>
             <span class="mini-badge info">${rankBadge}</span>
           </div>
           <div class="team-val">${hideSecretStats ? '🔒 Ẩn Coin' : `${shownCoin} Coin`}</div>
@@ -1945,7 +1957,7 @@ function updateTurnChip() {
   const el = document.getElementById('turnChip');
   if (mode === 'crypto') {
     const t = cryptoTeams[cryptoTurn];
-    el.textContent = cryptoGameEnded ? '🏁 Đã kết thúc trò chơi' : (t ? (isHostConnected ? `Lượt: ${t.name}` : `Lượt: ${t.name} • Trace ${t.trace}%`) : '');
+    el.textContent = cryptoGameEnded ? '🏁 Đã kết thúc trò chơi' : (t ? (isHostConnected ? `Lượt: ${getTeamDisplayName(t)}` : `Lượt: ${getTeamDisplayName(t)} • Trace ${t.trace}%`) : '');
     el.style.background = t ? t.color : 'var(--primary)';
     const ah = document.getElementById('arenaHudTurn');
     if (ah && t) ah.textContent = isHostConnected ? `Lượt: ${t.name} (Coin & Trace ẩn)` : `Lượt: ${t.name} (${t.coin} Coin • Trace ${t.trace}%)`;
@@ -2945,6 +2957,8 @@ function pushHostStateToFirebase() {
     teams: cryptoTeams.map(t => ({
       id: t.id,
       name: t.name,
+      customName: t.customName || '',
+      joined: !!t.joined,
       color: t.color,
       coin: t.coin,
       publicCoin: t.publicCoin !== undefined ? t.publicCoin : t.coin,
@@ -2961,6 +2975,18 @@ function pushHostStateToFirebase() {
 }
 
 function handleRemoteTeamAction(act) {
+  if (act.type === 'team_join') {
+    const t = cryptoTeams.find(x => x.id === act.teamId);
+    if (t) {
+      t.joined = true;
+      if (act.customName) t.customName = String(act.customName).trim().slice(0, 28);
+      renderCryptoBoard();
+      updateTurnChip();
+      pushHostStateToFirebase();
+      logSys(`🟢 <b>${getTeamDisplayName(t)}</b> đã vào phòng từ điện thoại.`);
+    }
+    return;
+  }
   if (act.type === 'steal_buzz') {
     handleStealBuzzFromRemote(act);
     return;
@@ -3007,9 +3033,11 @@ function leaveMobileController() {
 function joinMobileTeam() {
   const room = document.getElementById('mcRoomInput').value.trim();
   const teamId = document.getElementById('mcTeamSelect').value;
+  const customName = (document.getElementById('mcCustomNameInput')?.value || '').trim();
   if (!room) { showToast("Hãy nhập mã phòng 4 số!"); return; }
   mobileState.roomCode = room;
   mobileState.teamId = teamId;
+  mobileState.customName = customName;
 
   if (!fbDb) {
     const raw = localStorage.getItem('cb3d_firebase_cfg') || DEFAULT_FIREBASE_CONFIG_STR;
@@ -3017,6 +3045,13 @@ function joinMobileTeam() {
     if (!fbApp) fbApp = firebase.initializeApp(cfg);
     fbDb = firebase.database();
   }
+
+  fbDb.ref(`chem_breach/${room}/actions`).push({
+    type: 'team_join',
+    teamId: teamId,
+    customName: customName,
+    ts: Date.now()
+  });
 
   document.getElementById('mcJoinCard').classList.add('hidden');
   document.getElementById('mcActivePane').classList.remove('hidden');
@@ -3032,7 +3067,7 @@ function joinMobileTeam() {
 function renderMobileControllerUI(st) {
   const team = st.teams.find(t => t.id === mobileState.teamId) || st.teams[0];
   if (!team) return;
-  document.getElementById('mcTeamName').textContent = team.name;
+  document.getElementById('mcTeamName').textContent = getTeamDisplayName(team);
   document.getElementById('mcTeamName').style.color = team.color;
   document.getElementById('mcTeamCard').style.borderColor = team.color;
   document.getElementById('mcRealCoin').textContent = `${team.coin} Coin`;
