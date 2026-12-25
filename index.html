@@ -985,18 +985,20 @@
 </div>
 
 
-<!-- MODAL: STEAL BUZZ JUDGE (FASTEST TEAM ON PROJECTOR) -->
-<div class="modal-backdrop hidden" id="stealJudgeModal" style="z-index:1160;">
-  <div class="modal modal-sm" style="text-align:center;border:3px solid var(--amber);">
-    <div class="pill" style="background:var(--amber-soft);color:#92400e;margin-bottom:6px;">🔥 CƯỚP LƯỢT PHẢN XẠ</div>
-    <h3 id="stealJudgeTitle" style="margin:6px 0;font-size:1.35rem;color:var(--primary-dark);">---</h3>
-    <p id="stealJudgeDesc" class="muted" style="margin:6px 0 14px;"></p>
-    <div class="row" style="justify-content:center;gap:12px;">
-      <button class="emerald" style="padding:12px 24px;font-size:1rem;" onclick="resolveStealJudge(true)">✓ ĐÚNG (+50 Coin từ đội sai)</button>
-      <button class="rose" style="padding:12px 24px;font-size:1rem;" onclick="resolveStealJudge(false)">✗ SAI (-50 Coin)</button>
+<!-- DOCK: STEAL BUZZ JUDGE (NON-BLOCKING FLOATING BAR ON PROJECTOR) -->
+<div id="stealJudgeModal" class="hidden" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:1160;width:min(940px,calc(100% - 24px));background:rgba(255,255,255,0.98);backdrop-filter:blur(8px);border:3px solid var(--amber);border-radius:18px;padding:14px 18px;box-shadow:0 20px 50px rgba(15,23,42,0.32);">
+  <div class="row" style="justify-content:space-between;align-items:center;gap:12px;">
+    <div style="flex:1;min-width:240px;">
+      <div class="row" style="gap:8px;align-items:center;">
+        <span class="pill" style="background:var(--amber-soft);color:#92400e;">🔥 CƯỚP LƯỢT PHẢN XẠ</span>
+        <h3 id="stealJudgeTitle" style="margin:0;font-size:1.15rem;color:var(--primary-dark);">---</h3>
+      </div>
+      <p id="stealJudgeDesc" class="muted" style="margin:4px 0 0;font-size:0.84rem;"></p>
     </div>
-    <div class="mt-3">
-      <button onclick="cancelStealJudge()" style="font-size:0.8rem;">Bỏ qua & Chuyển lượt</button>
+    <div class="row" style="gap:8px;flex-shrink:0;">
+      <button class="emerald" style="padding:10px 16px;font-size:0.92rem;" onclick="resolveStealJudge(true)">✓ ĐÚNG (+50 Coin)</button>
+      <button class="rose" style="padding:10px 16px;font-size:0.92rem;" onclick="resolveStealJudge(false)">✗ SAI (-50 Coin)</button>
+      <button onclick="cancelStealJudge()" style="padding:10px 12px;font-size:0.84rem;">Bỏ qua</button>
     </div>
   </div>
 </div>
@@ -3264,8 +3266,11 @@ function openStealJudgeModal(stealerIdx) {
   const origin = cryptoTeams[stealOriginTeamIdx];
   if (!stealer) return;
   document.getElementById('stealJudgeTitle').innerHTML = `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${stealer.color};margin-right:6px;"></span>${stealer.name} giành quyền trả lời!`;
-  document.getElementById('stealJudgeDesc').innerHTML = `Đội bấm nhanh nhất • Trả lời câu hỏi vừa bị bỏ lỡ của <b>${origin ? origin.name : 'đội trước'}</b>.<br>Đúng: <b>+50 Coin</b> (cướp từ ${origin ? origin.name : 'đội sai'}) • Sai: <b>-50 Coin</b> (${origin ? origin.name : 'đội sai'} không bị trừ).`;
+  const qPreview = currentQ ? `<div style="margin-top:4px;color:#0f172a;font-weight:700;">Câu hỏi: ${currentQ.text}</div>` : '';
+  document.getElementById('stealJudgeDesc').innerHTML = `Đội bấm nhanh nhất • Cướp câu của <b>${origin ? origin.name : 'đội trước'}</b> • Đúng: <b>+50 Coin</b> từ đội sai • Sai: <b>-50 Coin</b> (đội sai giữ nguyên).${qPreview}`;
   document.getElementById('stealJudgeModal').classList.remove('hidden');
+  const qCard = document.getElementById('questionCard');
+  if (qCard) qCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
   triggerMcAnnounce(`⚡ ${stealer.name} bấm nhanh nhất — mời trả lời!`, 0);
   sfx.hack();
 }
