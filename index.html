@@ -3222,7 +3222,11 @@ function startQuestionTimer() {
         if (cur) applyTracePenalty(cur, 10);
         renderCryptoBoard();
         stealWindowOpen = true;
-        openStealModal();
+        stealLocked = false;
+        stealOriginTeamIdx = cryptoTurn;
+        stealWinnerTeamIdx = null;
+        pushHostStateToFirebase();
+        triggerMcAnnounce(`⏱ Hết giờ! Cửa sổ CƯỚP LƯỢT mở cho các đội trên điện thoại!`, 0);
       }
     }
   }, 1000);
@@ -3248,6 +3252,10 @@ function renderQuestionTimer() {
 
 function openStealModal() {
   if (mode !== 'crypto' || cryptoGameEnded) { showToast("Chỉ dùng Cướp lượt ở chế độ Crypto Breach."); return; }
+  if (isHostConnected && stealWindowOpen && stealWinnerTeamIdx !== null && stealWinnerTeamIdx !== undefined) {
+    openStealJudgeModal(stealWinnerTeamIdx);
+    return;
+  }
   const box = document.getElementById('stealTeamList');
   if (!box) return;
   box.innerHTML = cryptoTeams.map((t, idx) => {
