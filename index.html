@@ -589,13 +589,13 @@
           <label class="pill" style="display:flex;align-items:center;gap:5px;padding:2px 9px;background:var(--amber-soft);color:#92400e;">
             <span>Thời gian/câu:</span>
             <select id="qTimerSelect" onchange="setQuestionTimerSeconds(this.value)" style="padding:2px 5px;font-size:0.76rem;border-radius:7px;border:1px solid #fcd34d;background:#fff;font-weight:700;color:#92400e;">
-              <option value="0">Tự động theo vòng</option>
-              <option value="15">15s</option>
-              <option value="20">20s</option>
-              <option value="25">25s</option>
-              <option value="30">30s</option>
-              <option value="45">45s</option>
-              <option value="60">60s</option>
+              <option value="0">Tự động (theo mức + đọc đề)</option>
+              <option value="15">Cố định 15s</option>
+              <option value="20">Cố định 20s</option>
+              <option value="25">Cố định 25s</option>
+              <option value="30">Cố định 30s</option>
+              <option value="45">Cố định 45s</option>
+              <option value="60">Cố định 60s</option>
             </select>
           </label>
           <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;">
@@ -3177,12 +3177,25 @@ function updateRoundThemePill() {
   el.textContent = `⚡ Vòng ${cryptoRound}: ${th.name} (x${th.mult})`;
 }
 
+function getQuestionTimeBudget(q) {
+  const customSec = settings.questionTimerSec || 0;
+  if (customSec > 0) return customSec;
+  const lv = (q && q.level) || 'Biết';
+  const baseThinkSec = lv === 'Vận dụng' ? 40 : (lv === 'Hiểu' ? 25 : 15);
+  // Ước lượng thời gian đọc đề: ~4 ký tự/giây hoặc ~0.25s/từ, tính cả phần đáp án/mệnh đề
+  let fullText = (q && q.text) ? String(q.text) : '';
+  if (q && Array.isArray(q.options)) fullText += ' ' + q.options.join(' ');
+  if (q && Array.isArray(q.statements)) fullText += ' ' + q.statements.join(' ');
+  if (q && Array.isArray(q.steps)) fullText += ' ' + q.steps.join(' ');
+  const wordCount = fullText.trim() ? fullText.trim().split(/\s+/).length : 0;
+  const readSec = Math.max(5, Math.min(20, Math.ceil(wordCount / 3)));
+  return baseThinkSec + readSec;
+}
+
 function startQuestionTimer() {
   stopQuestionTimer();
   if (mode === 'crypto' && cryptoGameEnded) return;
-  const th = getRoundTheme();
-  const customSec = settings.questionTimerSec || 0;
-  qTimerTotal = customSec > 0 ? customSec : ((mode === 'crypto') ? th.sec : 25);
+  qTimerTotal = getQuestionTimeBudget(currentQ);
   qTimerLeft = qTimerTotal;
   renderQuestionTimer();
   qTimerInterval = setInterval(() => {
