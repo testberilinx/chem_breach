@@ -1243,6 +1243,7 @@ function getMaxAllowedCryptoRounds() {
 }
 
 function setCryptoMaxRounds(val) {
+  saveConfigToStorage();
   const maxAllowed = getMaxAllowedCryptoRounds();
   let n = parseInt(val, 10) || 1;
   if (n < 1) n = 1;
@@ -2662,7 +2663,32 @@ function addConfigNode() {
   renderConfigTab();
 }
 function applyConfigChanges() {
-  resetCrypto(); resetSiege(); initMoleState();   showToast("Đã áp dụng cấu hình Đội / Nhóm / Node!");
+  configTeams = configTeams.map((t, i) => ({
+    name: (t.name || `Đội ${i + 1}`).trim() || `Đội ${i + 1}`,
+    color: t.color || TEAM_COLORS[i % TEAM_COLORS.length]
+  }));
+  configGroups = configGroups.map((g, i) => ({
+    id: g.id || `G${i + 1}`,
+    name: (g.name || `Bàn ${i + 1}`).trim() || `Bàn ${i + 1}`,
+    count: Math.max(3, Number(g.count) || 6),
+    spies: Math.max(1, Number(g.spies) || 1)
+  }));
+
+  saveConfigToStorage();
+
+  // Rebuild Mole Hunt state strictly from configGroups (no stale 2-group cache)
+  moleGroupsState = {};
+  activeMoleGroupId = configGroups[0].id;
+  ensureMoleGroupsInit();
+  renderMoleGroupSelector();
+  renderMoleInputsMobile();
+  renderMoleProjectorBoard();
+  renderMoleList();
+
+  // Rebuild Crypto Breach state strictly from configTeams
+  resetCrypto();
+  pushHostStateToFirebase();
+  showToast(`Đã lưu & áp dụng ${configTeams.length} đội, ${configGroups.length} nhóm!`);
 }
 
 // Sets & JSON tab
@@ -2702,6 +2728,7 @@ function createNewSet() {
   activeSetId = id;
   document.getElementById('newSetName').value = '';
   renderAdminAll(); renderJsonTab();
+  saveConfigToStorage();
   showToast("Đã tạo bộ đề mới!");
 }
 function saveJsonBox() {
@@ -2710,7 +2737,8 @@ function saveJsonBox() {
     if (!Array.isArray(arr)) throw new Error();
     getActiveSet().questions = arr;
     renderBuilderSetInfo();
-    showToast("Đã lưu gói JSON thành công!");
+    saveConfigToStorage();
+  showToast("Đã lưu gói JSON thành công!");
   } catch(e) { showToast("Lỗi cú pháp JSON!"); }
 }
 function restoreDefaultBank() {
@@ -2719,7 +2747,35 @@ function restoreDefaultBank() {
   showToast("Đã khôi phục bộ đề Bài 15 mặc định.");
 }
 function openRulesModal() { document.getElementById('rulesModal').classList.remove('hidden'); }
-function saveStateLocal() {}
+
+const STORAGE_KEY_V32 = 'chem_breach_3d_config_v32';
+
+function saveConfigToStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEY_V32, JSON.stringify({
+      settings,
+      configTeams,
+      configGroups,
+      activeSetId,
+      questionSets
+    }));
+  } catch (e) {}
+}
+
+function loadConfigFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_V32);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (data.settings) settings = { ...settings, ...data.settings };
+    if (Array.isArray(data.configTeams) && data.configTeams.length >= 2) configTeams = data.configTeams;
+    if (Array.isArray(data.configGroups) && data.configGroups.length >= 1) configGroups = data.configGroups;
+    if (data.activeSetId) activeSetId = data.activeSetId;
+    if (Array.isArray(data.questionSets) && data.questionSets.length >= 1) questionSets = data.questionSets;
+  } catch (e) {}
+}
+
+function saveStateLocal() { saveConfigToStorage(); }
 
 // ================= 3D CYBER-ARENA (CRYPTO BREACH) =================
 let arenaScene, arenaCamera, arenaRenderer, arenaVault, arenaTowers = [], arenaFx = [];
@@ -4056,6 +4112,7 @@ function endMoleGame() {
 }
 
 // ================= BOOT =================
+loadConfigFromStorage();
 syncTopSetSelect();
 initReactor3D();
 initArena3D();
