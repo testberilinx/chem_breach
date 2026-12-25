@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CHEM-BREACH 3D — Bài 15: Phản ứng oxi hóa – khử (Hóa học 10)</title>
+  <title>CHEM-BREACH 3D — Ngân hàng câu hỏi Hóa học (CT GDPT 2018)</title>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -394,8 +394,8 @@
     <div class="brand">
       <div class="brand-icon">3D</div>
       <div>
-        <h1>CHEM-BREACH 3D — Bài 15: Phản ứng oxi hóa – khử</h1>
-        <small>Hóa học 10 • CT GDPT 2018 • Crypto Breach (Hack) • 7 dạng câu hỏi</small>
+        <h1 id="brandTitle">CHEM-BREACH 3D — Bài 15: Phản ứng oxi hóa – khử</h1>
+        <small id="brandSubtitle">CT GDPT 2018 • Crypto Breach (Hack) • 7 dạng câu hỏi</small>
       </div>
     </div>
     <div class="top-actions">
@@ -2089,6 +2089,7 @@ function renderBuilderSetInfo() {
   activeSetId = id;
   const s = getActiveSet();
   syncTopSetSelect();
+  updateHeaderFromActiveSet();
   document.getElementById('setQCount').textContent = s.questions.length;
   document.getElementById('builderSetInfo').textContent = `Áp dụng cho: ${s.modes.join(', ')}`;
   document.getElementById('questionListPreview').innerHTML = s.questions.map((q,idx) => `
@@ -2635,10 +2636,25 @@ function arenaEmpRing(idx, colorHex) {
 }
 
 
+function updateHeaderFromActiveSet() {
+  const s = getActiveSet();
+  if (!s) return;
+  const cleanName = String(s.name || '').replace(/\s*\(Mặc định\)\s*$/i, '').trim() || 'Ngân hàng câu hỏi';
+  const h1 = document.getElementById('brandTitle');
+  if (h1) h1.textContent = `CHEM-BREACH 3D — ${cleanName}`;
+  const sub = document.getElementById('brandSubtitle');
+  if (sub) {
+    const is12 = /12|hk1|học kì 1/i.test(cleanName);
+    const gradeText = is12 ? 'Hóa học 12' : 'Hóa học 10';
+    sub.textContent = `${gradeText} • CT GDPT 2018 • Crypto Breach (Hack) • 7 dạng câu hỏi`;
+  }
+  document.title = `CHEM-BREACH 3D — ${cleanName}`;
+}
 function syncTopSetSelect() {
   const sel = document.getElementById('topSetSelect');
   if (!sel) return;
   sel.innerHTML = questionSets.map(s => `<option value="${s.id}" ${s.id===activeSetId?'selected':''}>${s.name} (${s.questions.length} câu)</option>`).join('');
+  updateHeaderFromActiveSet();
 }
 
 function selectPlaySet(id) {
@@ -2646,6 +2662,7 @@ function selectPlaySet(id) {
   if (!s) return;
   activeSetId = id;
   syncTopSetSelect();
+  updateHeaderFromActiveSet();
   const bsel = document.getElementById('builderSetSelect');
   if (bsel) bsel.value = id;
   if (!document.getElementById('apanel-json').classList.contains('hidden')) renderJsonTab();
@@ -3351,14 +3368,30 @@ function triggerMcAnnounce(msg, durationMs = 3400, tone = 'normal', lockTurnAdva
   const txt = document.getElementById('mcTickerText');
   if (!ticker || !txt) return;
   txt.textContent = msg;
-  if (tone === 'mock') {
-    sfx.mockLaugh();
-  }
   const canSpeak = mcVoiceEnabled && ('speechSynthesis' in window);
-  if (lockTurnAdvance && !canSpeak) {
-    releaseMcVoiceLock();
+  if (tone === 'mock') {
+    if (lockTurnAdvance) {
+      mcVoiceBusy = true;
+      const estTotal = Math.max(4200, Math.min(12000, String(msg).length * 95 + 2400));
+      mcVoiceLockUntil = Date.now() + estTotal;
+      setMcTurnButtonsLock(true);
+      pushHostStateToFirebase();
+      clearTimeout(mcVoiceGuardTimer);
+      mcVoiceGuardTimer = setTimeout(releaseMcVoiceLock, estTotal);
+    }
+    playRealLaughBeforeMock(() => {
+      if (!canSpeak) {
+        if (lockTurnAdvance) releaseMcVoiceLock();
+      } else {
+        speakMcVietnamese(msg, tone, lockTurnAdvance);
+      }
+    });
   } else {
-    speakMcVietnamese(msg, tone, lockTurnAdvance);
+    if (lockTurnAdvance && !canSpeak) {
+      releaseMcVoiceLock();
+    } else {
+      speakMcVietnamese(msg, tone, lockTurnAdvance);
+    }
   }
   ticker.classList.remove('pulse');
   void ticker.offsetWidth;
@@ -3377,17 +3410,103 @@ function triggerMcAnnounce(msg, durationMs = 3400, tone = 'normal', lockTurnAdva
 
 
 // ================= BACKGROUND MUSIC ENGINE (WEB AUDIO API) =================
+const GITHUB_AUDIO_ASSETS = {
+  bgmPlay: './audio/bgm-play.mp3',
+  bgmVictory: './audio/bgm-victory.mp3',
+  laughHaha: './audio/haha-real.mp3'
+};
+
 let bgmEnabled = true;
 let bgmMode = 'none'; // 'none' | 'play' | 'victory'
 let bgmTimer = null;
 let bgmStep = 0;
+let bgmAudioEl = null;
+let bgmAudioUsingFile = false;
+let laughAudioEl = null;
+let laughAudioReady = false;
+
+function initGitHubAudioElements() {
+  if (!bgmAudioEl) {
+    bgmAudioEl = new Audio();
+    bgmAudioEl.loop = true;
+    bgmAudioEl.preload = 'auto';
+    bgmAudioEl.volume = 0.28;
+    bgmAudioEl.addEventListener('error', () => {
+      bgmAudioUsingFile = false;
+    });
+  }
+  if (!laughAudioEl) {
+    laughAudioEl = new Audio(GITHUB_AUDIO_ASSETS.laughHaha);
+    laughAudioEl.preload = 'auto';
+    laughAudioEl.volume = 0.85;
+    laughAudioEl.addEventListener('canplaythrough', () => { laughAudioReady = true; });
+    laughAudioEl.addEventListener('error', () => { laughAudioReady = false; });
+  }
+}
+
+function playRealLaughBeforeMock(onDone) {
+  initGitHubAudioElements();
+  if (!audioEnabled || !mcEnabled || !mcVoiceEnabled) {
+    if (typeof onDone === 'function') onDone();
+    return false;
+  }
+  try {
+    laughAudioEl.pause();
+    laughAudioEl.currentTime = 0;
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(fallbackTimer);
+      if (typeof onDone === 'function') onDone();
+    };
+    const fallbackTimer = setTimeout(finish, 1500);
+    laughAudioEl.onended = finish;
+    laughAudioEl.onerror = () => {
+      sfx.mockLaugh();
+      finish();
+    };
+    const p = laughAudioEl.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        sfx.mockLaugh();
+        finish();
+      });
+    }
+    return true;
+  } catch (e) {
+    sfx.mockLaugh();
+    if (typeof onDone === 'function') onDone();
+    return false;
+  }
+}
 
 function startBgm(type) {
+  initGitHubAudioElements();
   if (!audioEnabled || !bgmEnabled) { bgmMode = type; return; }
-  if (bgmMode === type && bgmTimer) return;
+  if (bgmMode === type && (bgmAudioUsingFile || bgmTimer)) return;
   stopBgm();
   bgmMode = type;
   bgmStep = 0;
+
+  const trackUrl = type === 'victory' ? GITHUB_AUDIO_ASSETS.bgmVictory : GITHUB_AUDIO_ASSETS.bgmPlay;
+  if (trackUrl && bgmAudioEl) {
+    bgmAudioUsingFile = true;
+    bgmAudioEl.src = trackUrl;
+    bgmAudioEl.currentTime = 0;
+    const playPromise = bgmAudioEl.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        bgmAudioUsingFile = false;
+        startSynthBgmFallback(type);
+      });
+    }
+    return;
+  }
+  startSynthBgmFallback(type);
+}
+
+function startSynthBgmFallback(type) {
 
   if (type === 'play') {
     // Upbeat, focused gameshow synth pulse (C minor / pentatonic feel)
@@ -3422,6 +3541,10 @@ function startBgm(type) {
 
 function stopBgm() {
   if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  if (bgmAudioEl) {
+    try { bgmAudioEl.pause(); bgmAudioEl.currentTime = 0; } catch (e) {}
+  }
+  bgmAudioUsingFile = false;
 }
 
 function toggleBgm() {
@@ -3448,6 +3571,7 @@ setTimeout(() => {
   if (arenaInitialized && arenaScene && cryptoTeams.length && arenaTowers.length === 0) {
     rebuildArenaTowers();
   }
+  initGitHubAudioElements();
   window.dispatchEvent(new Event('resize'));
 }, 200);
 </script>
