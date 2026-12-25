@@ -375,6 +375,16 @@
       100% { transform: scale(1); }
     }
 
+  
+    .q-timer-bar-wrap {
+      height: 8px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin: 6px 0 10px;
+    }
+    .q-timer-bar-fill {
+      height: 100%; width: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7, #d97706);
+      transition: width 0.4s linear, background 0.3s ease;
+    }
+
   </style>
 </head>
 <body>
@@ -550,7 +560,7 @@
             <!-- 3D Cyber Hack Arena (Crypto Breach) -->
       <div class="mc-ticker" id="mcTicker">
         <span id="mcTickerText">🎙️ MC Lõi: Chào mừng các đội đến với CHEM-BREACH 3D — sẵn sàng đấu trí!</span>
-        <button class="soft-blue" id="btnMcToggle" style="padding:3px 9px;font-size:0.75rem;" onclick="toggleMcBanner()">MC: Bật</button>
+        <div class="row" style="gap:5px;"><button class="soft-amber" id="btnMcVoice" style="padding:3px 9px;font-size:0.75rem;" onclick="toggleMcVoice()">🗣️ Giọng MC: Bật</button><button class="soft-blue" id="btnMcToggle" style="padding:3px 9px;font-size:0.75rem;" onclick="toggleMcBanner()">MC: Bật</button></div>
       </div>
 
       <div class="card" id="arenaCard">
@@ -575,6 +585,18 @@
           <span class="tag" id="qNodeTag">NODE: N1</span>
           <span class="tag biet" id="qLevelTag">Mức: Biết</span>
           <span class="tag type" id="qTypeTag">Trắc nghiệm 1 đáp án</span>
+          <label class="pill" style="display:flex;align-items:center;gap:5px;padding:2px 9px;background:var(--amber-soft);color:#92400e;">
+            <span>Thời gian/câu:</span>
+            <select id="qTimerSelect" onchange="setQuestionTimerSeconds(this.value)" style="padding:2px 5px;font-size:0.76rem;border-radius:7px;border:1px solid #fcd34d;background:#fff;font-weight:700;color:#92400e;">
+              <option value="0">Tự động theo vòng</option>
+              <option value="15">15s</option>
+              <option value="20">20s</option>
+              <option value="25">25s</option>
+              <option value="30">30s</option>
+              <option value="45">45s</option>
+              <option value="60">60s</option>
+            </select>
+          </label>
           <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;">
             <button class="soft-amber" id="btnScanHint" onclick="toggleHint()">💡 Scan (Gợi ý)</button>
             <button class="soft-rose hidden" id="btnSiegeTrap" onclick="placeSiegeTrap()">🪤 Đặt Bẫy Nhiễu</button>
@@ -584,6 +606,7 @@
         </div>
 
         <div class="q-text" id="qText">Chọn một Node trên bản đồ mạng hoặc bấm "Đổi câu hỏi" để bắt đầu.</div>
+        <div class="q-timer-bar-wrap"><div class="q-timer-bar-fill" id="qTimerBarFill"></div></div>
         <div class="hint-box hidden" id="hintBox"></div>
         <div id="qBody"></div>
         <div id="feedbackBox"></div>
@@ -767,6 +790,7 @@
             <label><input type="checkbox" id="chkTrapImmediate" checked onchange="settings.trapImmediate=this.checked;saveStateLocal();"> Node Siege: Cho đặt Bẫy Nhiễu ngay sau khi chiếm Node</label>
             <label>Trần cướp tối đa (Coin): <input type="number" id="numMaxSteal" value="250" style="width:90px;" onchange="settings.maxSteal=Number(this.value)||250;"></label>
             <label>Số vòng thi (Crypto Breach): <input type="number" id="numMaxRounds" min="1" value="2" style="width:70px;" onchange="setCryptoMaxRounds(this.value);"> <span class="muted" id="maxRoundsHint"></span></label>
+            <label>Thời gian mở nút Cướp lượt (giây): <input type="number" id="numStealSec" min="5" max="60" value="15" style="width:70px;" onchange="settings.stealWindowSec=Math.max(5,parseInt(this.value,10)||15);"></label>
             <label>Đổi mã PIN Giáo viên: <input type="text" id="txtNewPin" value="1234" style="width:90px;" onchange="settings.pin=this.value.trim()||'1234';"></label>
           </div>
           <button class="emerald mt-3" onclick="applyConfigChanges()">✓ Áp dụng & Làm mới bàn chơi</button>
@@ -1100,7 +1124,9 @@ let settings = {
   pin: "1234",
   trapImmediate: true,
   maxSteal: 250,
-  maxRounds: 2
+  maxRounds: 2,
+  questionTimerSec: 0,
+  stealWindowSec: 15
 };
 let questionSets = [
   { id: "set_b15", name: "Bài 15: Phản ứng oxi hóa – khử (Mặc định)", modes: ["crypto","mole","siege","solo"], questions: getDefaultQuestions() }
@@ -2173,11 +2199,21 @@ function handleAnswerResult(ok) {
       stealLocked = false;
       stealOriginTeamIdx = cryptoTurn;
       stealWinnerTeamIdx = null;
-      fb.innerHTML = `<div class="feedback err">✗ Chưa đúng (+15% Trace). Đã mở nút <b>CƯỚP LƯỢT</b> trên điện thoại các đội còn lại!</div>`;
+      stealCountdownLeft = settings.stealWindowSec || 15;
+      fb.innerHTML = `<div class="feedback err">✗ Chưa đúng (+15% Trace). Đã mở nút <b>CƯỚP LƯỢT</b> (${stealCountdownLeft}s) trên điện thoại các đội còn lại! <button onclick="cancelStealJudge()" style="margin-left:8px;padding:3px 9px;font-size:0.78rem;">Chuyển lượt ngay</button></div>`;
       renderCryptoBoard();
       pushHostStateToFirebase();
       triggerMcAnnounce(`💥 CƠ HỘI CƯỚP LƯỢT! Các đội còn lại bấm nhanh trên điện thoại để giành quyền trả lời!`, 0);
       showToast('⚡ Đã mở Cướp lượt trên điện thoại các đội còn lại!');
+      clearInterval(stealCountdownInterval);
+      stealCountdownInterval = setInterval(() => {
+        if (!stealWindowOpen || stealLocked) { clearInterval(stealCountdownInterval); return; }
+        stealCountdownLeft -= 1;
+        if (stealCountdownLeft <= 0) {
+          clearInterval(stealCountdownInterval);
+          cancelStealJudge();
+        }
+      }, 1000);
     } else if (mode === 'mole') {
       fb.innerHTML = `<div class="feedback err">✗ Chưa đúng! Đáp án được giữ kín — coi chừng Gián điệp đánh lạc hướng.</div>`;
     } else if (mode === 'siege') {
@@ -3041,7 +3077,15 @@ function mcFinishTurn() { mcSendAction({ type: 'finish_turn' }); }
 
 // ================= GAMESHOW HYPE ENGINE (TIMER + ROUND THEMES + BUZZ STEAL) =================
 let qTimerLeft = 25;
+let qTimerTotal = 25;
 let qTimerInterval = null;
+let stealCountdownInterval = null;
+let stealCountdownLeft = 15;
+
+function setQuestionTimerSeconds(val) {
+  settings.questionTimerSec = parseInt(val, 10) || 0;
+  if (currentQ) startQuestionTimer();
+}
 let stealWindowOpen = false;
 let stealWinnerTeamIdx = null;
 let stealOriginTeamIdx = null;
@@ -3070,7 +3114,9 @@ function startQuestionTimer() {
   stopQuestionTimer();
   if (mode === 'crypto' && cryptoGameEnded) return;
   const th = getRoundTheme();
-  qTimerLeft = (mode === 'crypto') ? th.sec : 25;
+  const customSec = settings.questionTimerSec || 0;
+  qTimerTotal = customSec > 0 ? customSec : ((mode === 'crypto') ? th.sec : 25);
+  qTimerLeft = qTimerTotal;
   renderQuestionTimer();
   qTimerInterval = setInterval(() => {
     if (questionSolved) { stopQuestionTimer(); return; }
@@ -3104,6 +3150,12 @@ function renderQuestionTimer() {
   el.textContent = `⏱ ${Math.max(0, qTimerLeft)}s`;
   el.style.background = qTimerLeft <= 5 ? 'var(--rose-soft)' : 'var(--amber-soft)';
   el.style.color = qTimerLeft <= 5 ? '#9f1239' : '#92400e';
+  const fill = document.getElementById('qTimerBarFill');
+  if (fill) {
+    const pct = Math.max(0, Math.min(100, (qTimerLeft / Math.max(1, qTimerTotal)) * 100));
+    fill.style.width = pct + '%';
+    fill.style.background = qTimerLeft <= 5 ? '#e11d48' : 'linear-gradient(90deg, #0284c7, #d97706)';
+  }
 }
 
 function openStealModal() {
@@ -3208,12 +3260,38 @@ function awardStealBuzz(idx) {
 let mcEnabled = true;
 let mcHideTimer = null;
 
+let mcVoiceEnabled = true;
+function speakMcVietnamese(text) {
+  if (!mcEnabled || !mcVoiceEnabled) return;
+  try {
+    if (!('speechSynthesis' in window)) return;
+    const clean = String(text).replace(/[^\p{L}\p{N}\s,.:!?()-]/gu, ' ').replace(/\s+/g, ' ').trim();
+    if (!clean) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(clean);
+    utter.lang = 'vi-VN';
+    utter.rate = 1.05;
+    utter.pitch = 1.0;
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    const viVoice = voices.find(v => /vi/i.test(v.lang));
+    if (viVoice) utter.voice = viVoice;
+    window.speechSynthesis.speak(utter);
+  } catch (e) {}
+}
+
+function toggleMcVoice() {
+  mcVoiceEnabled = !mcVoiceEnabled;
+  const b = document.getElementById('btnMcVoice');
+  if (b) b.textContent = mcVoiceEnabled ? '🗣️ Giọng MC: Bật' : '🔇 Giọng MC: Tắt';
+}
+
 function toggleMcBanner() {
   mcEnabled = !mcEnabled;
   const btn = document.getElementById('btnMcToggle');
   const ticker = document.getElementById('mcTicker');
   if (btn) btn.textContent = mcEnabled ? 'MC: Bật' : 'MC: Tắt';
   if (ticker) ticker.style.opacity = mcEnabled ? '1' : '0.55';
+  if (!mcEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
 function triggerMcAnnounce(msg, durationMs = 3400) {
@@ -3222,6 +3300,7 @@ function triggerMcAnnounce(msg, durationMs = 3400) {
   const txt = document.getElementById('mcTickerText');
   if (!ticker || !txt) return;
   txt.textContent = msg;
+  speakMcVietnamese(msg);
   ticker.classList.remove('pulse');
   void ticker.offsetWidth;
   ticker.classList.add('pulse');
