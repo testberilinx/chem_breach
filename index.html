@@ -395,7 +395,7 @@
       <div class="brand-icon">3D</div>
       <div>
         <h1>CHEM-BREACH 3D — Bài 15: Phản ứng oxi hóa – khử</h1>
-        <small>Hóa học 10 • CT GDPT 2018 • Chiến thuật 4 chế độ • 7 dạng câu hỏi</small>
+        <small>Hóa học 10 • CT GDPT 2018 • Crypto Breach (Hack) • 7 dạng câu hỏi</small>
       </div>
     </div>
     <div class="top-actions">
@@ -410,26 +410,7 @@
       <button class="violet" onclick="openAdminGate()">🔒 Khóa GV (PIN)</button>
     </div>
   </header>
-
-  <!-- MODE TABS -->
-  <nav class="mode-tabs">
-    <button class="mode-tab active" id="tab-crypto" onclick="switchMode('crypto')">
-      <strong>1. Crypto Breach</strong>
-      <span>Đào • Khiên • Hack Mù • EMP</span>
-    </button>
-    <button class="mode-tab" id="tab-mole" onclick="switchMode('mole')">
-      <strong>2. Mole Hunt</strong>
-      <span>Truy tìm Gián điệp • Scan 0</span>
-    </button>
-    <button class="mode-tab" id="tab-siege" onclick="switchMode('siege')">
-      <strong>3. Node Siege</strong>
-      <span>Chiếm lõi • Bẫy Nhiễu</span>
-    </button>
-    <button class="mode-tab" id="tab-solo" onclick="switchMode('solo')">
-      <strong>4. Lab Sabotage</strong>
-      <span>Cá nhân • Đếm ngược</span>
-    </button>
-  </nav>
+  <!-- ONLY CRYPTO BREACH (HACK) MODE -->
 
   <!-- MODE BANNER -->
   <section class="mode-banner" id="modeBanner">
@@ -449,22 +430,6 @@
   <div class="layout">
     <!-- LEFT COLUMN -->
     <div>
-      <!-- 3D Reactor Card -->
-      <div class="card hidden" id="reactorCard">
-        <div class="card-head">
-          <div>
-            <h3>Lõi Oxi hóa – Khử 3D</h3>
-            <small>Hạt nhân • Quỹ đạo e⁻ • Khiên • Sóng xung kích</small>
-          </div>
-          <span class="tag biet" id="coreStatusTag">Ổn định</span>
-        </div>
-        <div id="reactorWrap">
-          <div class="reactor-hud">
-            <span class="hud-tag" id="hudTrace">Trace lượt: 0%</span>
-            <span class="hud-tag" id="hudTimer">Timer: 00:00</span>
-          </div>
-        </div>
-      </div>
 
       <!-- SIDE PANEL PER MODE -->
       <!-- Crypto Board -->
@@ -481,58 +446,6 @@
         <div class="muted mt-2">🛡️ <b>Hack Mù:</b> Trạng thái Khiên được <b>ẩn hoàn toàn</b> để giữ kịch tính khi chọn mục tiêu cướp hoặc dùng EMP.</div>
       </div>
 
-      <!-- Mole Hunt Board -->
-      <div class="card hidden" id="side-mole">
-        <div class="card-head">
-          <h3>Phòng Điều Tra (Nhiều nhóm)</h3>
-          <div class="row">
-            <span class="pill" id="moleScanPill">Scan: 0</span>
-            <button onclick="resetMoleGroup()">↻ Ván mới</button>
-          </div>
-        </div>
-        <div class="row" style="margin-bottom:10px;">
-          <label class="muted">Chọn bàn/nhóm:</label>
-          <select id="moleGroupSelect" onchange="switchMoleGroup(this.value)"></select>
-        </div>
-        <div id="moleList"></div>
-      </div>
-
-      <!-- Node Siege Board -->
-      <div class="card hidden" id="side-siege">
-        <div class="card-head">
-          <h3>Tỉ Lệ Kiểm Soát Mạng (%)</h3>
-          <button onclick="resetSiege()">↻ Ván mới</button>
-        </div>
-        <div id="siegeBoard"></div>
-      </div>
-
-      <!-- Lab Sabotage Board -->
-      <div class="card hidden" id="side-solo">
-        <div class="card-head">
-          <h3>Trạng Thái Phá Bẫy</h3>
-          <button onclick="resetSolo()">↻ Chơi lại</button>
-        </div>
-        <div class="row" style="margin-bottom:10px;">
-          <select id="soloDuration">
-            <option value="60">60 giây</option>
-            <option value="120" selected>120 giây</option>
-            <option value="180">180 giây</option>
-          </select>
-          <button class="emerald" onclick="startSoloTimer()">▶ Bắt đầu</button>
-          <button class="soft-amber" onclick="pauseSoloTimer()">⏸ Tạm dừng</button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-          <div class="team-item" style="margin:0;"><div class="muted">ChemCoin</div><div style="font-size:1.2rem;font-weight:800;color:var(--primary-dark);" id="soloCoin">0</div></div>
-          <div class="team-item" style="margin:0;"><div class="muted">Trace</div><div style="font-size:1.2rem;font-weight:800;color:var(--rose);" id="soloTrace">0%</div></div>
-        </div>
-        <div class="muted" style="margin-bottom:6px;">Chọn mức độ chiến thuật cho câu tiếp theo:</div>
-        <div class="row">
-          <button class="soft-emerald" onclick="loadQuestionByLevel('Biết')">Biết (hạ nhiệt)</button>
-          <button class="soft-amber" onclick="loadQuestionByLevel('Hiểu')">Hiểu</button>
-          <button class="soft-rose" onclick="loadQuestionByLevel('Vận dụng')">Vận dụng</button>
-        </div>
-      </div>
-
       <!-- Log -->
       <div class="card">
         <div class="card-head">
@@ -545,19 +458,6 @@
 
     <!-- RIGHT COLUMN -->
     <div>
-      <!-- Draggable SVG Map -->
-      <div class="card hidden" id="mapCard">
-        <div class="card-head">
-          <div>
-            <h3>Bản Đồ Mạng Kéo-Thả (Subnet 1 → Subnet 2 → Root Core)</h3>
-            <small>Kéo tự do các Node bằng chuột/cảm ứng. Chạm vào Node để mở đúng câu hỏi của Node đó.</small>
-          </div>
-          <button onclick="resetNodeLayout()">Căn lại sơ đồ</button>
-        </div>
-        <div class="map-box">
-          <svg id="netSvg" viewBox="0 0 760 310" preserveAspectRatio="xMidYMid meet"></svg>
-        </div>
-      </div>
 
             <!-- 3D Cyber Hack Arena (Crypto Breach) -->
       <div class="mc-ticker" id="mcTicker">
@@ -601,7 +501,6 @@
           </label>
           <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;">
             <button class="soft-amber" id="btnScanHint" onclick="toggleHint()">💡 Scan (Gợi ý)</button>
-            <button class="soft-rose hidden" id="btnSiegeTrap" onclick="placeSiegeTrap()">🪤 Đặt Bẫy Nhiễu</button>
             <button class="soft-blue hidden" id="btnTeacherReveal" onclick="revealExplanationForTeacher()">👁 Hiện giải thích (GV)</button>
             <button class="soft-blue" onclick="loadNextQuestionForCurrentNode()">↻ Đổi câu hỏi</button>
           </div>
@@ -1502,8 +1401,9 @@ function renderCryptoBoard() {
     `;
   }).join('');
   const cur = cryptoTeams[cryptoTurn];
-  if (cur) document.getElementById('hudTrace').textContent = hideSecretStats ? 'Trace: Ẩn' : `Trace lượt: ${cur.trace}%`;
+  const hudTraceEl = document.getElementById('hudTrace'); if (cur && hudTraceEl) hudTraceEl.textContent = hideSecretStats ? 'Trace: Ẩn' : `Trace lượt: ${cur.trace}%`;
   reactorShieldOn = !!(cur && cur.shieldType);
+  if (window.__drawArena2D) window.__drawArena2D();
 }
 
 // Crypto Action Bar (1 of 3)
@@ -1724,200 +1624,16 @@ function finishCryptoTurnWithoutAction() {
   advanceCryptoTurn();
 }
 
-// ================= MOLE HUNT =================
-function initMoleState() {
-  configGroups.forEach(g => {
-    if (!moleGroupsState[g.id]) resetSingleMoleGroup(g);
-  });
-  if (!moleGroupsState[activeMoleGroupId]) activeMoleGroupId = configGroups[0].id;
-  renderMoleGroupSelector();
-  renderMoleList();
-}
-function resetSingleMoleGroup(g) {
-  const spySet = new Set();
-  while (spySet.size < Math.min(g.spies, g.count - 1)) {
-    spySet.add(Math.floor(Math.random() * g.count));
-  }
-  moleGroupsState[g.id] = {
-    scan: 0,
-    members: Array.from({length: g.count}, (_, i) => ({
-      id: `${g.id}_M${i+1}`,
-      name: `Thành viên ${i+1}`,
-      isSpy: spySet.has(i),
-      roleViewed: false,
-      scanned: false,
-      eliminated: false
-    }))
-  };
-}
-function resetMoleGroup() {
-  const g = configGroups.find(x => x.id === activeMoleGroupId) || configGroups[0];
-  resetSingleMoleGroup(g);
-  renderMoleList();
-  logSys(`↻ Đã phát lại vai bí mật cho <b>${g.name}</b> (Scan khởi đầu: <b>0</b>).`);
-}
-function renderMoleGroupSelector() {
-  const sel = document.getElementById('moleGroupSelect');
-  sel.innerHTML = configGroups.map(g => `<option value="${g.id}" ${g.id===activeMoleGroupId?'selected':''}>${g.name} (${g.count} người, ${g.spies} Gián điệp)</option>`).join('');
-}
-function switchMoleGroup(id) {
-  activeMoleGroupId = id;
-  renderMoleList();
-}
-function renderMoleList() {
-  const st = moleGroupsState[activeMoleGroupId];
-  if (!st) return;
-  document.getElementById('moleScanPill').textContent = `Scan: ${st.scan}`;
-  const box = document.getElementById('moleList');
-  box.innerHTML = st.members.map(m => `
-    <div class="mole-member ${m.eliminated ? 'out' : ''}">
-      <div>
-        <strong>${m.name}</strong>
-        <div class="muted">${m.eliminated ? 'Đã bị loại' : (m.scanned ? (m.isSpy ? '<span style="color:var(--rose);font-weight:800;">GIÁN ĐIỆP</span>' : '<span style="color:var(--emerald);font-weight:800;">Chuyên gia sạch</span>') : 'Chưa quét')}</div>
-      </div>
-      <div class="row">
-        ${m.eliminated ? '' : (
-          m.roleViewed
-            ? `<span class="lock-badge">🔒 Đã xem</span>`
-            : `<button class="soft-blue" style="padding:5px 9px;" onclick="openRoleModal('${m.id}')">Vai</button>`
-        )}
-        ${(!m.eliminated && !m.scanned) ? `<button class="soft-amber" style="padding:5px 9px;" ${st.scan < 2 ? 'disabled' : ''} onclick="scanMoleMember('${m.id}')">Soi (2)</button>` : ''}
-        ${!m.eliminated ? `<button class="soft-rose" style="padding:5px 9px;" onclick="eliminateMoleMember('${m.id}')">Loại</button>` : ''}
-      </div>
-    </div>
-  `).join('');
-}
-function openRoleModal(memberId) {
-  const st = moleGroupsState[activeMoleGroupId];
-  const m = st.members.find(x => x.id === memberId);
-  if (!m || m.roleViewed || m.eliminated) return;
-  pendingRoleMemberId = memberId;
-  document.getElementById('roleModalTitle').textContent = `Thân phận bí mật — ${m.name}`;
-  document.getElementById('roleModalBody').innerHTML = m.isSpy
-    ? `<strong style="color:var(--rose);">🕵️ BẠN LÀ GIÁN ĐIỆP</strong><div class="muted mt-2">Hãy khéo léo dẫn dụ nhóm chọn sai để cản trở việc kiếm Scan!</div>`
-    : `<strong style="color:var(--emerald);">🧪 BẠN LÀ CHUYÊN GIA HÓA HỌC</strong><div class="muted mt-2">Hãy giải đúng câu hỏi để kiếm Scan và loại hết Gián điệp!</div>`;
-  document.getElementById('roleModal').classList.remove('hidden');
-}
-function confirmLockRole() {
-  const st = moleGroupsState[activeMoleGroupId];
-  const m = st?.members.find(x => x.id === pendingRoleMemberId);
-  if (m) m.roleViewed = true;
-  pendingRoleMemberId = null;
-  closeModal('roleModal');
-  renderMoleList();
-}
-function scanMoleMember(memberId) {
-  const st = moleGroupsState[activeMoleGroupId];
-  if (st.scan < 2) return;
-  const m = st.members.find(x => x.id === memberId);
-  if (!m || m.scanned) return;
-  st.scan -= 2;
-  m.scanned = true;
-  sfx.hack();
-  logSys(`🔍 Quét <b>${m.name}</b>: <b>${m.isSpy ? 'PHÁT HIỆN GIÁN ĐIỆP!' : 'Chuyên gia sạch.'}</b>`);
-  renderMoleList();
-}
-function eliminateMoleMember(memberId) {
-  const st = moleGroupsState[activeMoleGroupId];
-  const m = st.members.find(x => x.id === memberId);
-  if (!m || m.eliminated) return;
-  m.eliminated = true;
-  logSys(`⚖️ Nhóm đã bỏ phiếu loại <b>${m.name}</b> (${m.isSpy ? 'GIÁN ĐIỆP!' : 'Chuyên gia...'}).`);
-  const spiesLeft = st.members.filter(x => x.isSpy && !x.eliminated).length;
-  if (spiesLeft === 0) showToast("Chúc mừng! Chuyên gia đã loại hết Gián điệp!");
-  renderMoleList();
-}
-
-// ================= NODE SIEGE =================
-function resetSiege() {
-  siegeTeams = configTeams.map((t,i) => ({ id:"S"+i, name:t.name, color:t.color }));
-  siegeTurn = 0;
-  siegeOwners = {};
-  siegeTraps = {};
-  siegeLastCapturedNodeId = null;
-  renderSiegeBoard();
-  renderMap();
-  updateSiegeTrapBtn();
-  updateTurnChip();
-  logSys("Đã khởi tạo ván mới <b>Node Siege</b>.");
-}
-function renderSiegeBoard() {
-  const total = Math.max(1, nodes.length);
-  const board = document.getElementById('siegeBoard');
-  board.innerHTML = siegeTeams.map((t, i) => {
-    const owned = Object.values(siegeOwners).filter(o => o === t.id).length;
-    const pct = Math.round((owned / total) * 100);
-    const isTurn = i === siegeTurn;
-    return `
-      <div class="team-item ${isTurn ? 'active-turn' : ''}" style="${isTurn ? `border-color:${t.color};` : ''}">
-        <div class="team-top">
-          <div class="team-name"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${t.color};"></span>${t.name}</div>
-          <div class="team-val">${owned}/${total} Node (${pct}%)</div>
-        </div>
-        <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${t.color};"></div></div>
-      </div>`;
-  }).join('');
-}
-function updateSiegeTrapBtn() {
-  const btn = document.getElementById('btnSiegeTrap');
-  if (mode !== 'siege') { btn.classList.add('hidden'); return; }
-  btn.classList.remove('hidden');
-  const cur = siegeTeams[siegeTurn];
-  const isOwner = siegeOwners[selectedNodeId] === cur?.id;
-  const alreadyTrapped = !!siegeTraps[selectedNodeId];
-  const canImmediate = settings.trapImmediate && siegeLastCapturedNodeId === selectedNodeId && isOwner;
-  const canTrap = isOwner && !alreadyTrapped && (settings.trapImmediate ? true : siegeLastCapturedNodeId !== selectedNodeId);
-  btn.disabled = !canTrap;
-  btn.textContent = alreadyTrapped ? '🪤 Đã đặt bẫy' : (canImmediate ? '🪤 Đặt Bẫy Nhiễu (ngay!)' : '🪤 Đặt Bẫy Nhiễu');
-}
-function placeSiegeTrap() {
-  const cur = siegeTeams[siegeTurn];
-  if (siegeOwners[selectedNodeId] !== cur?.id || siegeTraps[selectedNodeId]) return;
-  siegeTraps[selectedNodeId] = cur.id;
-  sfx.shield();
-  logSys(`🪤 <b>${cur.name}</b> đã đặt Bẫy Nhiễu lên <b>${selectedNodeId}</b>!`);
-  showToast(`Đã đặt Bẫy Nhiễu trên ${selectedNodeId}!`);
-  renderMap();
-  updateSiegeTrapBtn();
-}
-
-// ================= LAB SABOTAGE (SOLO) =================
-function resetSolo() {
-  pauseSoloTimer();
-  const dur = Number(document.getElementById('soloDuration').value) || 120;
-  solo = { coin: 0, trace: 0, timeLeft: dur, timerId: null, running: false };
-  updateSoloUI();
-  logSys(`Đã đặt lại <b>Lab Sabotage</b> (${dur} giây).`);
-}
-function startSoloTimer() {
-  if (solo.running) return;
-  solo.running = true;
-  solo.timerId = setInterval(() => {
-    solo.timeLeft -= 1;
-    updateSoloUI();
-    if (solo.timeLeft <= 0) {
-      pauseSoloTimer();
-      showToast("Hết giờ! Kết thúc Lab Sabotage.");
-      logSys(`⏰ Hết giờ Lab Sabotage — Tổng Coin: <b>${solo.coin}</b>, Trace: <b>${solo.trace}%</b>.`);
-    }
-  }, 1000);
-}
-function pauseSoloTimer() {
-  solo.running = false;
-  if (solo.timerId) { clearInterval(solo.timerId); solo.timerId = null; }
-}
-function updateSoloUI() {
-  document.getElementById('soloCoin').textContent = solo.coin;
-  document.getElementById('soloTrace').textContent = solo.trace + '%';
-  const m = String(Math.floor(Math.max(0,solo.timeLeft)/60)).padStart(2,'0');
-  const s = String(Math.max(0,solo.timeLeft)%60).padStart(2,'0');
-  document.getElementById('hudTimer').textContent = `Timer: ${m}:${s}`;
-  document.getElementById('hudTrace').textContent = `Trace lượt: ${solo.trace}%`;
-}
-
 // ================= MODE SWITCH =================
 function switchMode(m) {
-  mode = m;
+  mode = 'crypto';
+  document.getElementById('arenaCard')?.classList.remove('hidden');
+  document.getElementById('cryptoActionBar')?.classList.add('hidden');
+  updateTurnChip();
+  if (!cryptoGameStarted) showCryptoStartState();
+  return;
+}
+function __unused_switchMode(m) {
   ['crypto','mole','siege','solo'].forEach(x => {
     document.getElementById('tab-'+x).classList.toggle('active', x === m);
     document.getElementById('side-'+x).classList.toggle('hidden', x !== m);
@@ -1941,8 +1657,7 @@ function switchMode(m) {
   }
   updateSiegeTrapBtn();
   updateTurnChip();
-  renderMap();
-  if (m === 'crypto' && !cryptoGameStarted) {
+    if (m === 'crypto' && !cryptoGameStarted) {
     showCryptoStartState();
   } else {
     const ov = document.getElementById('cryptoStartOverlay');
@@ -2260,8 +1975,7 @@ function handleAnswerResult(ok) {
     } else {
       solo.coin += reward;
       if (currentQ.level === 'Biết') solo.trace = Math.max(0, solo.trace - 10);
-      updateSoloUI();
-    }
+          }
   } else {
     // TUYỆT ĐỐI KHÔNG HIỆN ĐÁP ÁN HAY GIẢI THÍCH KHI SAI
     reactorAlert = 1;
@@ -2581,7 +2295,28 @@ function restoreDefaultBank() {
   showToast("Đã khôi phục bộ đề Bài 15 mặc định.");
 }
 function openRulesModal() { document.getElementById('rulesModal').classList.remove('hidden'); }
-function saveStateLocal() {}
+
+const STORAGE_KEY_HACK_V25 = 'chem_breach_hack_v25_cfg';
+function saveHackConfig() {
+  try {
+    localStorage.setItem(STORAGE_KEY_HACK_V25, JSON.stringify({
+      settings, configTeams, activeSetId, questionSets
+    }));
+  } catch(e) {}
+}
+function loadHackConfig() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_HACK_V25);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.settings) settings = { ...settings, ...d.settings };
+    if (Array.isArray(d.configTeams) && d.configTeams.length >= 2) configTeams = d.configTeams;
+    if (d.activeSetId) activeSetId = d.activeSetId;
+    if (Array.isArray(d.questionSets) && d.questionSets.length >= 1) questionSets = d.questionSets;
+  } catch(e) {}
+}
+
+function saveStateLocal() { saveHackConfig(); }
 
 
 // ================= 3D CYBER-ARENA (CRYPTO BREACH) =================
@@ -2592,17 +2327,19 @@ function toggleArena() {
   const wrap = document.getElementById('arenaWrap');
   wrap.classList.toggle('hidden');
   if (!wrap.classList.contains('hidden') && arenaRenderer) {
-    const w = wrap.clientWidth || 600;
-    arenaCamera.aspect = w / 230;
+    const rect = wrap.getBoundingClientRect();
+    const w = Math.max(320, Math.floor(rect.width || wrap.clientWidth || 600));
+    const h = Math.max(150, Math.floor(rect.height || wrap.clientHeight || 230));
+    arenaCamera.aspect = w / h;
     arenaCamera.updateProjectionMatrix();
-    arenaRenderer.setSize(w, 230);
+    arenaRenderer.setSize(w, h, false);
   }
 }
 
 function initArena3D() {
   const wrap = document.getElementById('arenaWrap');
   if (!wrap || !window.THREE) return;
-  if (arenaInitialized) { rebuildArenaTowers(); return; }
+  if (arenaInitialized) { rebuildArenaTowers(); if (window.__drawArena2D) window.__drawArena2D(); return; }
   arenaInitialized = true;
 
   arenaScene = new THREE.Scene();
@@ -2610,10 +2347,62 @@ function initArena3D() {
   arenaCamera.position.set(0, 6.2, 10.6);
   arenaCamera.lookAt(0, 0.6, 0);
 
-  arenaRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-  arenaRenderer.setSize(wrap.clientWidth || 600, 230);
+  try {
+    arenaRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, failIfMajorPerformanceCaveat: false });
+    if (!arenaRenderer.getContext || !arenaRenderer.getContext()) throw new Error('No WebGL');
+  } catch (e) {
+    arenaRenderer = null;
+    const fb = document.createElement('canvas');
+    fb.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;';
+    wrap.insertBefore(fb, wrap.firstChild);
+    const draw2D = () => {
+      const r = wrap.getBoundingClientRect();
+      fb.width = Math.max(320, Math.floor(r.width || 600));
+      fb.height = Math.max(150, Math.floor(r.height || 185));
+      const ctx = fb.getContext('2d');
+      ctx.clearRect(0, 0, fb.width, fb.height);
+      const n = Math.max(1, cryptoTeams.length);
+      const maxC = Math.max(300, ...cryptoTeams.map(t => t.coin || 200));
+      cryptoTeams.forEach((t, i) => {
+        const x = ((i + 0.5) / n) * fb.width;
+        const h = Math.max(24, ((t.coin || 200) / maxC) * (fb.height * 0.55));
+        ctx.fillStyle = t.color || '#0284c7';
+        ctx.beginPath(); ctx.roundRect(x - 24, fb.height - 42 - h, 48, h, 8); ctx.fill();
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText(getTeamDisplayName(t), x, fb.height - 24);
+      });
+    };
+    window.__drawArena2D = draw2D;
+    draw2D();
+    return;
+  }
+  const arenaW = Math.max(320, wrap.clientWidth || 600);
+  const arenaH = Math.max(150, wrap.clientHeight || 230);
+  arenaCamera.aspect = arenaW / arenaH;
+  arenaCamera.updateProjectionMatrix();
+  arenaRenderer.setSize(arenaW, arenaH);
   arenaRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  arenaRenderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;';
+  wrap.querySelectorAll('canvas').forEach(c => c.remove());
   wrap.insertBefore(arenaRenderer.domElement, wrap.firstChild);
+
+  const ensureArenaSize = () => {
+    if (!arenaRenderer || !arenaCamera || !wrap || wrap.classList.contains('hidden')) return;
+    const rect = wrap.getBoundingClientRect();
+    const w = Math.max(320, Math.floor(rect.width || wrap.clientWidth || 600));
+    const h = Math.max(150, Math.floor(rect.height || wrap.clientHeight || 230));
+    arenaCamera.aspect = w / h;
+    arenaCamera.updateProjectionMatrix();
+    arenaRenderer.setSize(w, h, false);
+  };
+  ensureArenaSize();
+  requestAnimationFrame(ensureArenaSize);
+  setTimeout(ensureArenaSize, 150);
+
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => ensureArenaSize());
+    ro.observe(wrap);
+  }
 
   const l1 = new THREE.DirectionalLight(0xffffff, 1.2); l1.position.set(6, 10, 8); arenaScene.add(l1);
   const l2 = new THREE.AmbientLight(0xbae6fd, 0.85); arenaScene.add(l2);
@@ -2640,13 +2429,7 @@ function initArena3D() {
 
   rebuildArenaTowers();
 
-  window.addEventListener('resize', () => {
-    if (!wrap || wrap.classList.contains('hidden')) return;
-    const w = wrap.clientWidth || 600;
-    arenaCamera.aspect = w / 230;
-    arenaCamera.updateProjectionMatrix();
-    arenaRenderer.setSize(w, 230);
-  });
+  window.addEventListener('resize', ensureArenaSize);
 
   function animateArena(t) {
     requestAnimationFrame(animateArena);
@@ -2655,11 +2438,14 @@ function initArena3D() {
       arenaVault.position.y = 1.45 + Math.sin(t * 0.0025) * 0.14;
     }
     const maxCoin = Math.max(300, ...cryptoTeams.map(c => c.coin));
+    if (arenaTowers.length !== cryptoTeams.length) {
+      rebuildArenaTowers();
+    }
     arenaTowers.forEach((tw, idx) => {
       const team = cryptoTeams[idx];
       if (!team) return;
-      const targetH = (isHostConnected && !cryptoGameEnded) ? 1.4 : Math.max(0.45, (team.coin / maxCoin) * 3.1);
-      tw.pillar.scale.y += (targetH - tw.pillar.scale.y) * 0.08;
+      const targetH = (isHostConnected && !cryptoGameEnded) ? 1.4 : Math.max(0.85, (team.coin / maxCoin) * 3.1);
+      tw.pillar.scale.y += (targetH - tw.pillar.scale.y) * 0.12;
       tw.pillar.position.y = tw.pillar.scale.y / 2;
       tw.cap.position.y = tw.pillar.scale.y + 0.12;
       const isTurn = idx === cryptoTurn && !team.eliminated;
@@ -2703,7 +2489,9 @@ function initArena3D() {
       }
     }
 
-    arenaRenderer.render(arenaScene, arenaCamera);
+    if (arenaRenderer && arenaScene && arenaCamera) {
+      arenaRenderer.render(arenaScene, arenaCamera);
+    }
   }
   animateArena(0);
 }
@@ -2722,7 +2510,7 @@ function rebuildArenaTowers() {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
 
-    const colorHex = new THREE.Color(team.color).getHex();
+    let colorHex = 0x0284c7; try { colorHex = new THREE.Color(team.color || '#0284c7').getHex(); } catch(e) {}
     const pGeo = new THREE.BoxGeometry(0.95, 1, 0.95);
     const pMat = new THREE.MeshPhongMaterial({ color: colorHex, shininess: 60 });
     const pillar = new THREE.Mesh(pGeo, pMat);
@@ -3513,15 +3301,18 @@ function toggleBgm() {
 }
 
 // ================= BOOT =================
+loadHackConfig();
 syncTopSetSelect();
-initReactor3D();
-initArena3D();
 resetCrypto();
-resetSiege();
-initMoleState();
-renderMap();
+initArena3D();
+rebuildArenaTowers();
 showCryptoStartState();
-updateSoloUI();
+setTimeout(() => {
+  if (arenaInitialized && arenaScene && cryptoTeams.length && arenaTowers.length === 0) {
+    rebuildArenaTowers();
+  }
+  window.dispatchEvent(new Event('resize'));
+}, 200);
 </script>
 </body>
 </html>
