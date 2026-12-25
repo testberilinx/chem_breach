@@ -953,6 +953,23 @@
   </div>
 </div>
 
+
+<!-- MODAL: STEAL BUZZ JUDGE (FASTEST TEAM ON PROJECTOR) -->
+<div class="modal-backdrop hidden" id="stealJudgeModal" style="z-index:1160;">
+  <div class="modal modal-sm" style="text-align:center;border:3px solid var(--amber);">
+    <div class="pill" style="background:var(--amber-soft);color:#92400e;margin-bottom:6px;">🔥 CƯỚP LƯỢT PHẢN XẠ</div>
+    <h3 id="stealJudgeTitle" style="margin:6px 0;font-size:1.35rem;color:var(--primary-dark);">---</h3>
+    <p id="stealJudgeDesc" class="muted" style="margin:6px 0 14px;"></p>
+    <div class="row" style="justify-content:center;gap:12px;">
+      <button class="emerald" style="padding:12px 24px;font-size:1rem;" onclick="resolveStealJudge(true)">✓ ĐÚNG (+50 Coin từ đội sai)</button>
+      <button class="rose" style="padding:12px 24px;font-size:1rem;" onclick="resolveStealJudge(false)">✗ SAI (-50 Coin)</button>
+    </div>
+    <div class="mt-3">
+      <button onclick="cancelStealJudge()" style="font-size:0.8rem;">Bỏ qua & Chuyển lượt</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1257,6 +1274,10 @@ function resetCrypto() {
   cryptoMainActionUsed = false;
   cryptoEmpUsed = false;
   cryptoGameEnded = false;
+  stealWindowOpen = false;
+  stealLocked = false;
+  stealWinnerTeamIdx = null;
+  stealOriginTeamIdx = null;
   usedCorrectQIds = new Set();
   updateMaxRoundsUI();
   document.getElementById('cryptoActionBar').classList.add('hidden');
@@ -1274,6 +1295,10 @@ function advanceCryptoTurn() {
   cryptoMainActionUsed = false;
   cryptoEmpUsed = false;
   cryptoGameEnded = false;
+  stealWindowOpen = false;
+  stealLocked = false;
+  stealWinnerTeamIdx = null;
+  stealOriginTeamIdx = null;
   usedCorrectQIds = new Set();
   updateMaxRoundsUI();
   document.getElementById('cryptoActionBar').classList.add('hidden');
@@ -2144,11 +2169,15 @@ function handleAnswerResult(ok) {
       triggerMcAnnounce(speedBonus ? `🚀 PHẢN XẠ ĐỈNH! ${cur.name} chốt gọn — thưởng tốc độ đã kích hoạt!` : `✓ ${cur.name} ghi điểm thành công — tín hiệu tay cầm đang mở!`, 3200);
       applyTracePenalty(cur, 15);
       arenaFlashTeam(cryptoTurn, 0xe11d48, `✗ ${cur.name} +15% Trace`);
-      fb.innerHTML = `<div class="feedback err">✗ Chưa đúng (+15% Trace). Đáp án được giữ kín — tự động chuyển lượt cho đội kế tiếp!</div>`;
+      stealWindowOpen = true;
+      stealLocked = false;
+      stealOriginTeamIdx = cryptoTurn;
+      stealWinnerTeamIdx = null;
+      fb.innerHTML = `<div class="feedback err">✗ Chưa đúng (+15% Trace). Đã mở nút <b>CƯỚP LƯỢT</b> trên điện thoại các đội còn lại!</div>`;
       renderCryptoBoard();
-      triggerMcAnnounce(`💥 LÕI RUNG LẮC! Cửa sổ CƯỚP LƯỢT mở cho các đội còn lại — ai bắt nhịp nhanh nhất?`, 3600);
-      showToast('⚡ Cơ hội Cướp lượt (+50 Coin) trong 5s hoặc tự chuyển lượt!');
-      setTimeout(() => { if (!stealWindowOpen) advanceCryptoTurn(); }, 2600);
+      pushHostStateToFirebase();
+      triggerMcAnnounce(`💥 CƠ HỘI CƯỚP LƯỢT! Các đội còn lại bấm nhanh trên điện thoại để giành quyền trả lời!`, 0);
+      showToast('⚡ Đã mở Cướp lượt trên điện thoại các đội còn lại!');
     } else if (mode === 'mole') {
       fb.innerHTML = `<div class="feedback err">✗ Chưa đúng! Đáp án được giữ kín — coi chừng Gián điệp đánh lạc hướng.</div>`;
     } else if (mode === 'siege') {
@@ -2801,6 +2830,9 @@ function pushHostStateToFirebase() {
     gameEnded: cryptoGameEnded,
     turnIdx: cryptoTurn,
     awaitingAction: cryptoAwaitingAction,
+    stealOpen: stealWindowOpen,
+    stealOriginIdx: stealOriginTeamIdx,
+    stealWinnerIdx: stealWinnerTeamIdx,
     lastCorrectLevel: cryptoLastCorrectLevel,
     mainActionUsed: cryptoMainActionUsed,
     empUsed: cryptoEmpUsed,
@@ -2824,6 +2856,10 @@ function pushHostStateToFirebase() {
 }
 
 function handleRemoteTeamAction(act) {
+  if (act.type === 'steal_buzz') {
+    handleStealBuzzFromRemote(act);
+    return;
+  }
   const cur = cryptoTeams[cryptoTurn];
   if (!cur || act.teamId !== cur.id) return;
   if (act.type === 'buy_shield') {
@@ -2835,6 +2871,16 @@ function handleRemoteTeamAction(act) {
   } else if (act.type === 'finish_turn') {
     finishCryptoTurnWithoutAction();
   }
+}
+
+function handleStealBuzzFromRemote(act) {
+  if (!stealWindowOpen || stealLocked) return;
+  const idx = cryptoTeams.findIndex(t => t.id === act.teamId);
+  if (idx === -1 || idx === stealOriginTeamIdx || cryptoTeams[idx].eliminated) return;
+  stealLocked = true;
+  stealWinnerTeamIdx = idx;
+  pushHostStateToFirebase();
+  openStealJudgeModal(idx);
 }
 
 // ===== MOBILE CONTROLLER =====
@@ -2906,6 +2952,22 @@ function renderMobileControllerUI(st) {
     actionArea.classList.add('hidden');
     turnState.classList.remove('hidden');
     turnState.innerHTML = `🏁 <b>TRÒ CHƠI ĐÃ KẾT THÚC!</b><br><span class="muted">Xem bảng xếp hạng đầy đủ trên màn hình máy chiếu GV.</span>`;
+    return;
+  }
+  if (st.stealOpen && st.teams[st.stealOriginIdx]?.id !== team.id && !team.eliminated) {
+    actionArea.classList.add('hidden');
+    turnState.classList.remove('hidden');
+    if (st.stealWinnerIdx === null || st.stealWinnerIdx === undefined) {
+      turnState.innerHTML = `<div style="padding:6px;">
+        <div style="font-weight:800;color:var(--rose);margin-bottom:10px;font-size:1.05rem;">🔥 CƠ HỘI CƯỚP LƯỢT!</div>
+        <button class="amber" style="width:100%;padding:16px;font-size:1.15rem;border-radius:14px;font-weight:900;box-shadow:0 6px 16px rgba(217,119,6,0.35);" onclick="mcSendAction({type:'steal_buzz'})">⚡ BẤM CƯỚP LƯỢT NGAY!</button>
+        <div class="muted mt-2">Đúng: +50 Coin (từ đội sai) • Sai: -50 Coin</div>
+      </div>`;
+    } else if (st.teams[st.stealWinnerIdx]?.id === team.id) {
+      turnState.innerHTML = `<div style="color:var(--emerald);font-weight:800;font-size:1.08rem;">🎉 ĐỘI BẠN BẤM NHANH NHẤT!<br><span class="muted">Hãy trả lời câu hỏi trên máy chiếu để GV chấm Đúng/Sai.</span></div>`;
+    } else {
+      turnState.innerHTML = `<div class="muted">⚡ <b>${st.teams[st.stealWinnerIdx]?.name || 'Đội khác'}</b> đã bấm nhanh hơn — chờ GV chấm!</div>`;
+    }
     return;
   }
   if (isMyTurn && st.awaitingAction) {
@@ -2982,6 +3044,8 @@ let qTimerLeft = 25;
 let qTimerInterval = null;
 let stealWindowOpen = false;
 let stealWinnerTeamIdx = null;
+let stealOriginTeamIdx = null;
+let stealLocked = false;
 
 const ROUND_THEMES = [
   { name: "Khởi động Lõi", mult: 1.0, sec: 25 },
@@ -3048,12 +3112,75 @@ function openStealModal() {
   if (!box) return;
   box.innerHTML = cryptoTeams.map((t, idx) => {
     if (idx === cryptoTurn || t.eliminated) return '';
-    return `<button class="team-item" style="width:100%;display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="awardStealBuzz(${idx})">
+    return `<button class="team-item" style="width:100%;display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="closeModal('stealModal');stealOriginTeamIdx=cryptoTurn;stealWinnerTeamIdx=${idx};openStealJudgeModal(${idx});">
       <span style="font-weight:800;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${t.color};margin-right:6px;"></span>${t.name}</span>
       <span class="mini-badge info">+50 Coin</span>
     </button>`;
   }).join('') || '<div class="muted">Không có đội khả dụng.</div>';
   document.getElementById('stealModal').classList.remove('hidden');
+}
+
+
+function openStealJudgeModal(stealerIdx) {
+  const stealer = cryptoTeams[stealerIdx];
+  const origin = cryptoTeams[stealOriginTeamIdx];
+  if (!stealer) return;
+  document.getElementById('stealJudgeTitle').innerHTML = `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${stealer.color};margin-right:6px;"></span>${stealer.name} giành quyền trả lời!`;
+  document.getElementById('stealJudgeDesc').innerHTML = `Đội bấm nhanh nhất • Trả lời câu hỏi vừa bị bỏ lỡ của <b>${origin ? origin.name : 'đội trước'}</b>.<br>Đúng: <b>+50 Coin</b> (cướp từ ${origin ? origin.name : 'đội sai'}) • Sai: <b>-50 Coin</b> (${origin ? origin.name : 'đội sai'} không bị trừ).`;
+  document.getElementById('stealJudgeModal').classList.remove('hidden');
+  triggerMcAnnounce(`⚡ ${stealer.name} bấm nhanh nhất — mời trả lời!`, 0);
+  sfx.hack();
+}
+
+function resolveStealJudge(isCorrect) {
+  closeModal('stealJudgeModal');
+  const stealer = cryptoTeams[stealWinnerTeamIdx];
+  const origin = cryptoTeams[stealOriginTeamIdx];
+  stealWindowOpen = false;
+  stealLocked = false;
+  if (stealer) {
+    if (isCorrect) {
+      const taken = origin ? Math.min(50, origin.coin) : 50;
+      if (origin) {
+        origin.coin = Math.max(0, origin.coin - taken);
+        origin.publicCoin = origin.coin;
+      }
+      stealer.coin += taken;
+      stealer.publicCoin = stealer.coin;
+      sfx.ok();
+      triggerMcAnnounce(`🎉 ${stealer.name} cướp lượt THÀNH CÔNG (+${taken} Coin từ ${origin ? origin.name : 'đội sai'})!`, 3400);
+      if (!isHostConnected) {
+        logSys(`🔥 <b>${stealer.name}</b> cướp lượt ĐÚNG: <b>+${taken} Coin</b> từ <b>${origin ? origin.name : ''}</b>.`);
+      } else {
+        logSys(`🔥 Cướp lượt hoàn tất — có đội ghi điểm phản xạ!`);
+      }
+    } else {
+      stealer.coin = Math.max(0, stealer.coin - 50);
+      stealer.publicCoin = stealer.coin;
+      sfx.err();
+      triggerMcAnnounce(`💥 ${stealer.name} trả lời CHƯA ĐÚNG (-50 Coin) — đội ban đầu giữ nguyên Coin!`, 3400);
+      if (!isHostConnected) {
+        logSys(`✗ <b>${stealer.name}</b> cướp lượt SAI: <b>-50 Coin</b> (<b>${origin ? origin.name : ''}</b> không bị trừ).`);
+      } else {
+        logSys(`✗ Cướp lượt chưa chính xác.`);
+      }
+    }
+  }
+  stealWinnerTeamIdx = null;
+  stealOriginTeamIdx = null;
+  renderCryptoBoard();
+  pushHostStateToFirebase();
+  setTimeout(advanceCryptoTurn, 1000);
+}
+
+function cancelStealJudge() {
+  closeModal('stealJudgeModal');
+  stealWindowOpen = false;
+  stealLocked = false;
+  stealWinnerTeamIdx = null;
+  stealOriginTeamIdx = null;
+  pushHostStateToFirebase();
+  advanceCryptoTurn();
 }
 
 function awardStealBuzz(idx) {
