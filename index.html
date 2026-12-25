@@ -1195,6 +1195,7 @@ function startCryptoGame() {
   startBgm('play');
   triggerMcAnnounce(`🚀 Trò chơi CHÍNH THỨC BẮT ĐẦU! Chúc các đội thi đấu thật bùng nổ!`, 3200);
   loadQuestionForNode(selectedNodeId);
+  saveCryptoTurnState();
   pushHostStateToFirebase();
 }
 
@@ -1208,6 +1209,7 @@ function endCryptoGame(manual = false) {
   renderCryptoBoard();
   updateRoundThemePill();
   updateTurnChip();
+  saveCryptoTurnState();
   pushHostStateToFirebase();
   const sorted = [...cryptoTeams].sort((a,b) => b.coin - a.coin);
   const winner = sorted[0];
@@ -1288,6 +1290,7 @@ function resetCrypto() {
   stealOriginTeamIdx = null;
   usedCorrectQIds = new Set();
   usedQuestionIds = new Set();
+  clearCryptoTurnState();
   clearInterval(stealCountdownInterval);
   stealCountdownLeft = settings.stealWindowSec || 15;
   mcPendingAdvance = false;
@@ -1297,6 +1300,7 @@ function resetCrypto() {
   renderCryptoBoard();
   updateRoundThemePill();
   updateTurnChip();
+  saveCryptoTurnState();
   pushHostStateToFirebase();
   if (arenaInitialized) rebuildArenaTowers();
   setArenaHudEvent("Ván mới sẵn sàng — bấm Bắt đầu!");
@@ -1357,6 +1361,7 @@ function advanceCryptoTurn() {
   renderCryptoBoard();
   updateRoundThemePill();
   updateTurnChip();
+  saveCryptoTurnState();
   pushHostStateToFirebase();
   // Tự nạp câu hỏi mới cho lượt kế tiếp nếu chưa có
   loadQuestionForNode(selectedNodeId, true);
@@ -1504,6 +1509,7 @@ function doCryptoBuyShield(cost, type, fromRemote=false) {
   }
   renderCryptoBoard();
   showCryptoActionBar(cryptoLastCorrectLevel);
+  saveCryptoTurnState();
   pushHostStateToFirebase();
 }
 
@@ -1600,6 +1606,7 @@ function executeBlindHack(targetId, pct) {
   }
   renderCryptoBoard();
   showCryptoActionBar(cryptoLastCorrectLevel);
+  saveCryptoTurnState();
   pushHostStateToFirebase();
 }
 
@@ -1639,6 +1646,7 @@ function executeEMP(targetId) {
   }
   renderCryptoBoard();
   showCryptoActionBar(cryptoLastCorrectLevel);
+  saveCryptoTurnState();
   pushHostStateToFirebase();
 }
 
@@ -1985,6 +1993,7 @@ function handleAnswerResult(ok) {
       if (arenaTowers[cryptoTurn]) { arenaFlashTeam(cryptoTurn, 0x059669, `✓ ${cur.name} +${reward} Coin`); arenaPacket(new THREE.Vector3(0,1.6,0), new THREE.Vector3(arenaTowers[cryptoTurn].x, 1.5, arenaTowers[cryptoTurn].z), 0xd97706); }
       logSys(`✓ <b>${cur.name}</b> trả lời đúng (${currentQ.level}, x${mult}${speedBonus?' +thưởng tốc độ':''}) → <b>+${reward} Coin</b>. Hãy chọn 1 hành động chiến thuật.`);
       showCryptoActionBar(currentQ.level, true);
+      saveCryptoTurnState();
       pushHostStateToFirebase();
     if (cryptoAwaitingAction) showCryptoActionBar(cryptoLastCorrectLevel, false);
     } else if (mode === 'mole') {
@@ -2030,6 +2039,7 @@ function handleAnswerResult(ok) {
       stealCountdownLeft = settings.stealWindowSec || 15;
       fb.innerHTML = `<div class="feedback err">✗ Chưa đúng (+15% Trace). Đã mở nút <b>CƯỚP LƯỢT</b> (${stealCountdownLeft}s) trên điện thoại các đội còn lại! <button onclick="cancelStealJudge()" style="margin-left:8px;padding:3px 9px;font-size:0.78rem;">Chuyển lượt ngay</button></div>`;
       renderCryptoBoard();
+      saveCryptoTurnState();
       pushHostStateToFirebase();
       triggerMcAnnounce(`💥 CƠ HỘI CƯỚP LƯỢT! Các đội còn lại bấm nhanh trên điện thoại để giành quyền trả lời!`, 0);
       showToast('⚡ Đã mở Cướp lượt trên điện thoại các đội còn lại!');
@@ -2101,6 +2111,7 @@ function renderBuilderSetInfo() {
 function deleteQuestion(idx) {
   const s = getActiveSet();
   s.questions.splice(idx, 1);
+  saveHackConfig();
   renderBuilderSetInfo();
 }
 function renderDynamicBuilderFields() {
@@ -2183,6 +2194,7 @@ function saveQuestionFromBuilder() {
     q.steps = [0,1,2,3].map(i => document.getElementById(`b_ord_${i}`).value.trim()).filter(Boolean);
   }
   getActiveSet().questions.push(q);
+  saveHackConfig();
   renderBuilderSetInfo();
   resetBuilderForm();
   showToast("Đã lưu câu hỏi mới vào bộ đề!");
@@ -2229,6 +2241,7 @@ function importCSVText() {
     } else return;
     getActiveSet().questions.push(q); added++;
   });
+  saveHackConfig();
   renderBuilderSetInfo();
   showToast(`Đã nhập ${added} câu hỏi từ CSV!`);
 }
@@ -2310,6 +2323,7 @@ function toggleSetMode(setId, m, checked) {
   if (!s) return;
   if (checked && !s.modes.includes(m)) s.modes.push(m);
   if (!checked) s.modes = s.modes.filter(x => x !== m);
+  saveHackConfig();
 }
 function createNewSet() {
   const name = document.getElementById('newSetName').value.trim();
@@ -2318,6 +2332,7 @@ function createNewSet() {
   questionSets.push({ id, name, modes: ["crypto","mole","siege","solo"], questions: [] });
   activeSetId = id;
   document.getElementById('newSetName').value = '';
+  saveHackConfig();
   renderAdminAll(); renderJsonTab();
   showToast("Đã tạo bộ đề mới!");
 }
@@ -2326,12 +2341,14 @@ function saveJsonBox() {
     const arr = JSON.parse(document.getElementById('jsonBox').value);
     if (!Array.isArray(arr)) throw new Error();
     getActiveSet().questions = arr;
+    saveHackConfig();
     renderBuilderSetInfo();
     showToast("Đã lưu gói JSON thành công!");
   } catch(e) { showToast("Lỗi cú pháp JSON!"); }
 }
 function restoreDefaultBank() {
   getActiveSet().questions = getDefaultQuestions();
+  saveHackConfig();
   renderJsonTab(); renderBuilderSetInfo();
   showToast("Đã khôi phục bộ đề Bài 15 mặc định.");
 }
@@ -2357,7 +2374,105 @@ function loadHackConfig() {
   } catch(e) {}
 }
 
-function saveStateLocal() { saveHackConfig(); }
+function saveStateLocal() { saveHackConfig(); saveCryptoTurnState(); }
+
+const STORAGE_KEY_TURN_V25 = 'chem_breach_hack_v25_turn_state';
+let __restoringTurnState = false;
+
+function saveCryptoTurnState() {
+  if (__restoringTurnState) return;
+  try {
+    if (!Array.isArray(cryptoTeams) || !cryptoTeams.length) return;
+    const payload = {
+      savedAt: Date.now(),
+      activeSetId,
+      selectedNodeId,
+      cryptoTeams,
+      cryptoTurn,
+      cryptoRound,
+      cryptoAwaitingAction,
+      cryptoLastCorrectLevel,
+      cryptoMainActionUsed,
+      cryptoEmpUsed,
+      cryptoGameEnded,
+      cryptoGameStarted,
+      questionSolved,
+      usedCorrectQIds: Array.from(usedCorrectQIds || []),
+      usedQuestionIds: Array.from(usedQuestionIds || []),
+      currentQId: currentQ ? currentQ.id : null
+    };
+    localStorage.setItem(STORAGE_KEY_TURN_V25, JSON.stringify(payload));
+  } catch (e) {}
+}
+
+function clearCryptoTurnState() {
+  try { localStorage.removeItem(STORAGE_KEY_TURN_V25); } catch (e) {}
+}
+
+function loadCryptoTurnState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_TURN_V25);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    if (!d || !Array.isArray(d.cryptoTeams) || d.cryptoTeams.length < 2) return false;
+    __restoringTurnState = true;
+    if (d.activeSetId && questionSets.some(s => s.id === d.activeSetId)) {
+      activeSetId = d.activeSetId;
+    }
+    if (d.selectedNodeId) selectedNodeId = d.selectedNodeId;
+    cryptoTeams = d.cryptoTeams;
+    cryptoTurn = Math.max(0, Math.min(cryptoTeams.length - 1, Number(d.cryptoTurn) || 0));
+    cryptoRound = Math.max(1, Number(d.cryptoRound) || 1);
+    cryptoAwaitingAction = !!d.cryptoAwaitingAction;
+    cryptoLastCorrectLevel = d.cryptoLastCorrectLevel || "Biết";
+    cryptoMainActionUsed = !!d.cryptoMainActionUsed;
+    cryptoEmpUsed = !!d.cryptoEmpUsed;
+    cryptoGameEnded = !!d.cryptoGameEnded;
+    cryptoGameStarted = !!d.cryptoGameStarted;
+    questionSolved = !!d.questionSolved;
+    usedCorrectQIds = new Set(Array.isArray(d.usedCorrectQIds) ? d.usedCorrectQIds : []);
+    usedQuestionIds = new Set(Array.isArray(d.usedQuestionIds) ? d.usedQuestionIds : []);
+
+    updateMaxRoundsUI();
+    renderCryptoBoard();
+    updateRoundThemePill();
+    updateTurnChip();
+
+    const ov = document.getElementById('cryptoStartOverlay');
+    const qText = document.getElementById('qText');
+    const qBody = document.getElementById('qBody');
+    const barWrap = document.querySelector('.q-timer-bar-wrap');
+    const sideBtn = document.getElementById('btnStartCryptoSide');
+
+    if (cryptoGameStarted && !cryptoGameEnded) {
+      if (ov) ov.classList.add('hidden');
+      if (qText) qText.classList.remove('hidden');
+      if (qBody) qBody.classList.remove('hidden');
+      if (barWrap) barWrap.classList.remove('hidden');
+      if (sideBtn) sideBtn.classList.add('hidden');
+      const pool = getQuestionsForMode('crypto');
+      const matchedQ = d.currentQId ? pool.find(q => q.id === d.currentQId) : null;
+      const node = nodes.find(n => n.id === selectedNodeId) || nodes[0];
+      if (matchedQ) {
+        renderQuestion(matchedQ, node);
+      } else {
+        loadQuestionForNode(selectedNodeId);
+      }
+      if (cryptoAwaitingAction) {
+        showCryptoActionBar(cryptoLastCorrectLevel, false);
+      }
+      startBgm('play');
+      logSys("♻️ Đã khôi phục <b>trạng thái lượt chơi</b> sau khi tải lại trang.");
+    } else {
+      showCryptoStartState();
+    }
+    __restoringTurnState = false;
+    return true;
+  } catch (e) {
+    __restoringTurnState = false;
+    return false;
+  }
+}
 
 
 // ================= 3D CYBER-ARENA (CRYPTO BREACH) =================
@@ -2661,6 +2776,7 @@ function selectPlaySet(id) {
   const s = questionSets.find(x => x.id === id);
   if (!s) return;
   activeSetId = id;
+  saveHackConfig();
   syncTopSetSelect();
   updateHeaderFromActiveSet();
   const bsel = document.getElementById('builderSetSelect');
@@ -2675,6 +2791,7 @@ function deleteSet(id) {
   if (questionSets.length <= 1) return;
   questionSets = questionSets.filter(x => x.id !== id);
   if (activeSetId === id) activeSetId = questionSets[0].id;
+  saveHackConfig();
   syncTopSetSelect();
   renderAdminAll();
   renderJsonTab();
@@ -2692,6 +2809,7 @@ function importJsonFile(ev) {
       let arr = Array.isArray(data) ? data : (Array.isArray(data.questions) ? data.questions : null);
       if (!arr) throw new Error("Cấu trúc JSON không hợp lệ");
       getActiveSet().questions = arr;
+      saveHackConfig();
       renderJsonTab();
       renderBuilderSetInfo();
       syncTopSetSelect();
@@ -2716,9 +2834,11 @@ function exportJsonFile() {
 
 
 // ================= 2-SCREEN FIREBASE SYNC (HOST PROJECTOR + MOBILE CONTROLLERS) =================
-let fbApp = null, fbDb = null, syncRoomCode = null, isHostConnected = false;
+let fbApp = null, fbDb = null, syncRoomCode = null, isHostConnected = false, hostActionsBoundRoom = null;
 let syncSettings = { hideCoinDiff: true };
 let mobileState = { active: false, roomCode: '', teamId: '', teamPin: '', lastLogKey: '' };
+const SESSION_ROOM_KEY = 'cb3d_host_room_code';
+const LOCAL_MOBILE_SESSION_KEY = 'cb3d_mobile_session_v1';
 
 const DEFAULT_FIREBASE_CONFIG_STR = JSON.stringify({
   apiKey: "AIzaSyAXyiv0FEdcpyepbdlAkyRr7eznqa_mw4o",
@@ -2747,40 +2867,70 @@ function initFirebaseHost() {
     const cfg = JSON.parse(raw);
     if (!cfg.databaseURL) { showToast("Cấu hình cần có databaseURL của Realtime Database!"); return; }
     localStorage.setItem('cb3d_firebase_cfg', raw);
-    if (!fbApp) fbApp = firebase.initializeApp(cfg);
-    fbDb = firebase.database();
-    syncRoomCode = String(Math.floor(1000 + Math.random() * 9000));
-    isHostConnected = true;
-
-    document.getElementById('hostRoomCode').textContent = syncRoomCode;
-    document.getElementById('syncStatusText').innerHTML = `<span style="color:var(--emerald);font-weight:700;">✓ Đã kết nối phòng ${syncRoomCode}!</span>`;
-
-    // Build QR URL (same page + ?room=XXXX&role=mobile)
-    const baseUrl = window.location.href.split('?')[0];
-    const joinUrl = `${baseUrl}?room=${syncRoomCode}&role=mobile`;
-    document.getElementById('joinUrlHint').textContent = joinUrl;
-    const qrBox = document.getElementById('qrCodeBox');
-    qrBox.innerHTML = '';
-    if (window.QRCode) {
-      new QRCode(qrBox, { text: joinUrl, width: 148, height: 148 });
-    }
-
-    // Push initial public state + private team vaults
-    pushHostStateToFirebase();
-
-    // Listen for secret actions submitted from student phones
-    fbDb.ref(`chem_breach/${syncRoomCode}/actions`).on('child_added', (snap) => {
-      const act = snap.val();
-      if (!act) return;
-      handleRemoteTeamAction(act);
-      snap.ref.remove();
-    });
+    connectHostRoom(cfg, null, true);
 
     showToast(`Đã tạo phòng 2 màn hình: ${syncRoomCode}`);
     logSys(`📱 Đã bật chế độ 2 màn hình — Mã phòng: <b>${syncRoomCode}</b>. Học sinh quét QR để thao tác bí mật!`);
   } catch (e) {
     showToast("Lỗi cấu hình Firebase JSON! Hãy kiểm tra lại.");
   }
+}
+
+function connectHostRoom(cfg, existingRoomCode = null, isExplicitNew = false) {
+  if (!fbApp) {
+    fbApp = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+  }
+  fbDb = firebase.database();
+  const savedRoom = (sessionStorage.getItem(SESSION_ROOM_KEY) || '').trim();
+  syncRoomCode = existingRoomCode || (!isExplicitNew && savedRoom ? savedRoom : String(Math.floor(1000 + Math.random() * 9000)));
+  isHostConnected = true;
+  try { sessionStorage.setItem(SESSION_ROOM_KEY, syncRoomCode); } catch (e) {}
+
+  const roomEl = document.getElementById('hostRoomCode');
+  if (roomEl) roomEl.textContent = syncRoomCode;
+  const statusEl = document.getElementById('syncStatusText');
+  if (statusEl) statusEl.innerHTML = `<span style="color:var(--emerald);font-weight:700;">✓ Đã kết nối phòng ${syncRoomCode}!</span>`;
+
+  const baseUrl = window.location.href.split('?')[0];
+  const joinUrl = `${baseUrl}?room=${syncRoomCode}&role=mobile`;
+  const hintEl = document.getElementById('joinUrlHint');
+  if (hintEl) hintEl.textContent = joinUrl;
+  const qrBox = document.getElementById('qrCodeBox');
+  if (qrBox) {
+    qrBox.innerHTML = '';
+    if (window.QRCode) {
+      new QRCode(qrBox, { text: joinUrl, width: 148, height: 148 });
+    }
+  }
+
+  pushHostStateToFirebase();
+
+  if (hostActionsBoundRoom && hostActionsBoundRoom !== syncRoomCode) {
+    try { fbDb.ref(`chem_breach/${hostActionsBoundRoom}/actions`).off(); } catch (e) {}
+  }
+  if (hostActionsBoundRoom !== syncRoomCode) {
+    hostActionsBoundRoom = syncRoomCode;
+    fbDb.ref(`chem_breach/${syncRoomCode}/actions`).on('child_added', (snap) => {
+      const act = snap.val();
+      if (!act) return;
+      handleRemoteTeamAction(act);
+      snap.ref.remove();
+    });
+  }
+  renderCryptoBoard();
+  updateTurnChip();
+}
+
+function autoReconnectHostIfNeeded() {
+  try {
+    const savedRoom = (sessionStorage.getItem(SESSION_ROOM_KEY) || '').trim();
+    const savedCfg = localStorage.getItem('cb3d_firebase_cfg');
+    if (!savedRoom || !savedCfg || !window.firebase) return;
+    const cfg = JSON.parse(savedCfg);
+    if (!cfg || !cfg.databaseURL) return;
+    connectHostRoom(cfg, savedRoom, false);
+    logSys(`♻️ Đã tự nối lại phòng 2 màn hình <b>${savedRoom}</b> sau khi tải lại trang.`);
+  } catch (e) {}
 }
 
 function pushHostStateToFirebase() {
@@ -2900,15 +3050,58 @@ function joinMobileTeam() {
     ts: Date.now()
   });
 
+  try {
+    localStorage.setItem(LOCAL_MOBILE_SESSION_KEY, JSON.stringify({ room, teamId, customName }));
+  } catch (e) {}
+
+  attachMobileRoomListener(room);
+}
+
+function attachMobileRoomListener(room) {
   document.getElementById('mcJoinCard').classList.add('hidden');
   document.getElementById('mcActivePane').classList.remove('hidden');
   document.getElementById('mcRoomBadge').textContent = `Phòng ${room} • Đang kết nối bí mật`;
 
+  try { fbDb.ref(`chem_breach/${room}/state`).off(); } catch (e) {}
   fbDb.ref(`chem_breach/${room}/state`).on('value', (snap) => {
     const st = snap.val();
     if (!st || !st.teams) return;
     renderMobileControllerUI(st);
   });
+}
+
+function tryAutoRejoinMobileSession(roomOverride) {
+  try {
+    const raw = localStorage.getItem(LOCAL_MOBILE_SESSION_KEY);
+    if (!raw) return false;
+    const sess = JSON.parse(raw);
+    const room = (roomOverride || sess.room || '').trim();
+    if (!room || !sess.teamId) return false;
+    mobileState.roomCode = room;
+    mobileState.teamId = sess.teamId;
+    mobileState.customName = sess.customName || '';
+    document.getElementById('mcRoomInput').value = room;
+    document.getElementById('mcTeamSelect').value = sess.teamId;
+    const customInp = document.getElementById('mcCustomNameInput');
+    if (customInp && sess.customName) customInp.value = sess.customName;
+
+    if (!fbDb) {
+      const cfgRaw = localStorage.getItem('cb3d_firebase_cfg') || DEFAULT_FIREBASE_CONFIG_STR;
+      const cfg = JSON.parse(cfgRaw);
+      fbApp = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+      fbDb = firebase.database();
+    }
+    fbDb.ref(`chem_breach/${room}/actions`).push({
+      type: 'team_join',
+      teamId: sess.teamId,
+      customName: sess.customName || '',
+      ts: Date.now()
+    });
+    attachMobileRoomListener(room);
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 function renderMobileControllerUI(st) {
@@ -3040,7 +3233,10 @@ function mcFinishTurn() {
   const r = params.get('room');
   const role = params.get('role');
   if (r && role === 'mobile') {
-    window.addEventListener('DOMContentLoaded', () => enterMobileControllerMode(r));
+    window.addEventListener('DOMContentLoaded', () => {
+      enterMobileControllerMode(r);
+      tryAutoRejoinMobileSession(r);
+    });
   }
 })();
 
@@ -3564,6 +3760,10 @@ function toggleBgm() {
 loadHackConfig();
 syncTopSetSelect();
 resetCrypto();
+if (loadCryptoTurnState()) {
+  if (arenaInitialized) rebuildArenaTowers();
+}
+autoReconnectHostIfNeeded();
 initArena3D();
 rebuildArenaTowers();
 showCryptoStartState();
