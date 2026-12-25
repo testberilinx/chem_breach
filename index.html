@@ -360,6 +360,21 @@
       25% { transform: translateX(-6px); }
       75% { transform: translateX(6px); }
     }
+  
+    .mc-ticker {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 14px; border-radius: 12px; margin-bottom: 10px;
+      background: linear-gradient(90deg, #e0f2fe 0%, #ede9fe 50%, #fef3c7 100%);
+      border: 1.5px solid #93c5fd; font-weight: 750; font-size: 0.9rem; color: #0f172a;
+      box-shadow: 0 4px 12px rgba(2,132,199,0.08);
+    }
+    .mc-ticker.pulse { animation: mcPulse 0.45s ease; }
+    @keyframes mcPulse {
+      0% { transform: scale(0.99); }
+      50% { transform: scale(1.012); }
+      100% { transform: scale(1); }
+    }
+
   </style>
 </head>
 <body>
@@ -411,7 +426,10 @@
       <h2 id="bannerTitle">1. CRYPTO BREACH — ĐÀO COIN, MUA KHIÊN, HACK MÙ & EMP</h2>
       <p id="bannerDesc">Đúng: dùng EMP (150 Coin) tùy ý và chọn 1 trong 2 (Mua Khiên hoặc Hack Mù ẩn khiên) rồi tự động sang lượt. Sai: phạt Trace & sang lượt ngay (không lộ đáp án).</p>
     </div>
-    <div class="row">
+    <div class="row" style="gap:8px;align-items:center;">
+      <span class="pill" id="roundThemePill" style="background:var(--violet-soft);color:#5b21b6;">⚡ Vòng 1: Khởi động Lõi</span>
+      <span class="pill" id="qTimerPill" style="background:var(--amber-soft);color:#92400e;font-variant-numeric:tabular-nums;">⏱ 25s</span>
+      <button class="soft-amber" id="btnStealBuzz" style="padding:5px 10px;font-size:0.78rem;" onclick="openStealModal()">🔥 Cướp lượt</button>
       <span class="turn-chip" id="turnChip">Lượt: Đội Alpha</span>
     </div>
   </section>
@@ -530,6 +548,11 @@
       </div>
 
             <!-- 3D Cyber Hack Arena (Crypto Breach) -->
+      <div class="mc-ticker" id="mcTicker">
+        <span id="mcTickerText">🎙️ MC Lõi: Chào mừng các đội đến với CHEM-BREACH 3D — sẵn sàng đấu trí!</span>
+        <button class="soft-blue" id="btnMcToggle" style="padding:3px 9px;font-size:0.75rem;" onclick="toggleMcBanner()">MC: Bật</button>
+      </div>
+
       <div class="card" id="arenaCard">
         <div class="card-head">
           <div>
@@ -917,6 +940,19 @@
   </div>
 </div>
 
+
+<!-- MODAL: GAMESHOW BUZZ / STEAL -->
+<div class="modal-backdrop hidden" id="stealModal" style="z-index:1120;">
+  <div class="modal modal-sm">
+    <div class="modal-head">
+      <h3>🔥 CƯỚP LƯỢT PHẢN XẠ (GAMESHOW)</h3>
+      <button onclick="closeModal('stealModal')">Đóng</button>
+    </div>
+    <p class="muted" style="margin-top:0;">Đội vừa trả lời sai hoặc hết giờ — chọn 1 đội phản xạ nhanh để <b>cướp +50 Coin</b> (không kích hoạt Hack/Khiên, giữ kín trạng thái Khiên!):</p>
+    <div id="stealTeamList"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1157,6 +1193,7 @@ function endCryptoGame(manual = false) {
   document.getElementById('cryptoActionBar').classList.add('hidden');
   cryptoTeams.forEach(t => { t.publicCoin = t.coin; });
   renderCryptoBoard();
+  updateRoundThemePill();
   updateTurnChip();
   pushHostStateToFirebase();
   const sorted = [...cryptoTeams].sort((a,b) => b.coin - a.coin);
@@ -1181,6 +1218,7 @@ function endCryptoGame(manual = false) {
       </tr>`;
     }).join('');
   }
+  triggerMcAnnounce(`🤝 Khoảnh khắc tổng kết — vỗ tay cho tinh thần đấu trí của cả lớp!`, 0);
   const modal = document.getElementById('finalBoardModal');
   if (modal) modal.classList.remove('hidden');
   logSys(`🏁 <b>TRÒ CHƠI KẾT THÚC${manual ? ' (GV dừng sớm)' : ''}!</b> Đã mở bảng xếp hạng chung cuộc đầy đủ Coin & Trace.`);
@@ -1223,6 +1261,7 @@ function resetCrypto() {
   updateMaxRoundsUI();
   document.getElementById('cryptoActionBar').classList.add('hidden');
   renderCryptoBoard();
+  updateRoundThemePill();
   updateTurnChip();
   pushHostStateToFirebase();
   if (arenaInitialized) rebuildArenaTowers();
@@ -1277,6 +1316,7 @@ function advanceCryptoTurn() {
   } while (guard < cryptoTeams.length * 3);
 
   renderCryptoBoard();
+  updateRoundThemePill();
   updateTurnChip();
   pushHostStateToFirebase();
   // Tự nạp câu hỏi mới cho lượt kế tiếp nếu chưa có
@@ -1412,6 +1452,7 @@ function doCryptoBuyShield(cost, type, fromRemote=false) {
   reactorPulse = 1;
   sfx.shield();
   arenaFlashTeam(cryptoTurn, 0x059669, `🛡️ ${cur.name} kích hoạt giao thức bảo mật`);
+  if (isHostConnected) triggerMcAnnounce(`🛰️ Tín hiệu bí mật vừa truyền từ tay cầm — phòng thủ hay tấn công đang vào vị trí?`, 3000);
   if (!isHostConnected && !fromRemote) {
     logSys(`🛡️ <b>${cur.name}</b> đã mua <b>${type==='normal'?'Khiên thường (150 Coin)':'Khiên phản đòn (250 Coin)'}</b> — trạng thái khiên được ẩn với đối thủ.`);
     showToast(`Đã bật ${type==='normal'?'Khiên thường':'Khiên phản đòn'}! Chọn tiếp EMP (nếu muốn) hoặc bấm "Xong & Sang lượt".`);
@@ -1923,6 +1964,9 @@ function renderQuestion(q, node) {
   document.getElementById('hintBox').textContent = `💡 Gợi ý: ${q.hint || 'Không có gợi ý.'}`;
   document.getElementById('feedbackBox').innerHTML = '';
   document.getElementById('btnTeacherReveal').classList.add('hidden');
+  updateRoundThemePill();
+  startQuestionTimer();
+  if (mode === 'crypto' && !cryptoGameEnded) { const cur = cryptoTeams[cryptoTurn]; const th = getRoundTheme(); triggerMcAnnounce(`🎯 Lượt của ${cur ? cur.name : 'đội'} — ${th.sec}s hội ý, sẵn sàng chốt!`, 3200); }
 
   const body = document.getElementById('qBody');
   if (q.type === 'mcq') {
@@ -2045,7 +2089,11 @@ function revealExplanationForTeacher() {
 
 function handleAnswerResult(ok) {
   const fb = document.getElementById('feedbackBox');
-  const reward = currentQ.level === 'Vận dụng' ? 200 : currentQ.level === 'Hiểu' ? 150 : 100;
+  stopQuestionTimer();
+  const baseReward = currentQ.level === 'Vận dụng' ? 200 : currentQ.level === 'Hiểu' ? 150 : 100;
+  const mult = (mode === 'crypto') ? getRoundTheme().mult : 1;
+  const speedBonus = (qTimerLeft >= 15) ? 25 : 0;
+  const reward = Math.round(baseReward * mult) + speedBonus;
 
   if (ok) {
     questionSolved = true;
@@ -2056,11 +2104,12 @@ function handleAnswerResult(ok) {
 
     if (mode === 'crypto') {
       const cur = cryptoTeams[cryptoTurn];
+      triggerMcAnnounce(speedBonus ? `🚀 PHẢN XẠ ĐỈNH! ${cur.name} chốt gọn — thưởng tốc độ đã kích hoạt!` : `✓ ${cur.name} ghi điểm thành công — tín hiệu tay cầm đang mở!`, 3200);
       cur.coin += reward;
       cur.publicCoin = (cur.publicCoin !== undefined ? cur.publicCoin : cur.coin - reward) + reward;
       renderCryptoBoard();
       if (arenaTowers[cryptoTurn]) { arenaFlashTeam(cryptoTurn, 0x059669, `✓ ${cur.name} +${reward} Coin`); arenaPacket(new THREE.Vector3(0,1.6,0), new THREE.Vector3(arenaTowers[cryptoTurn].x, 1.5, arenaTowers[cryptoTurn].z), 0xd97706); }
-      logSys(`✓ <b>${cur.name}</b> trả lời đúng (${currentQ.level}) → <b>+${reward} Coin</b>. Hãy chọn 1 hành động chiến thuật.`);
+      logSys(`✓ <b>${cur.name}</b> trả lời đúng (${currentQ.level}, x${mult}${speedBonus?' +thưởng tốc độ':''}) → <b>+${reward} Coin</b>. Hãy chọn 1 hành động chiến thuật.`);
       showCryptoActionBar(currentQ.level, true);
       pushHostStateToFirebase();
     if (cryptoAwaitingAction) showCryptoActionBar(cryptoLastCorrectLevel, false);
@@ -2092,11 +2141,14 @@ function handleAnswerResult(ok) {
 
     if (mode === 'crypto') {
       const cur = cryptoTeams[cryptoTurn];
+      triggerMcAnnounce(speedBonus ? `🚀 PHẢN XẠ ĐỈNH! ${cur.name} chốt gọn — thưởng tốc độ đã kích hoạt!` : `✓ ${cur.name} ghi điểm thành công — tín hiệu tay cầm đang mở!`, 3200);
       applyTracePenalty(cur, 15);
       arenaFlashTeam(cryptoTurn, 0xe11d48, `✗ ${cur.name} +15% Trace`);
       fb.innerHTML = `<div class="feedback err">✗ Chưa đúng (+15% Trace). Đáp án được giữ kín — tự động chuyển lượt cho đội kế tiếp!</div>`;
       renderCryptoBoard();
-      setTimeout(advanceCryptoTurn, 1100);
+      triggerMcAnnounce(`💥 LÕI RUNG LẮC! Cửa sổ CƯỚP LƯỢT mở cho các đội còn lại — ai bắt nhịp nhanh nhất?`, 3600);
+      showToast('⚡ Cơ hội Cướp lượt (+50 Coin) trong 5s hoặc tự chuyển lượt!');
+      setTimeout(() => { if (!stealWindowOpen) advanceCryptoTurn(); }, 2600);
     } else if (mode === 'mole') {
       fb.innerHTML = `<div class="feedback err">✗ Chưa đúng! Đáp án được giữ kín — coi chừng Gián điệp đánh lạc hướng.</div>`;
     } else if (mode === 'siege') {
@@ -2923,6 +2975,140 @@ function mcFinishTurn() { mcSendAction({ type: 'finish_turn' }); }
     window.addEventListener('DOMContentLoaded', () => enterMobileControllerMode(r));
   }
 })();
+
+
+// ================= GAMESHOW HYPE ENGINE (TIMER + ROUND THEMES + BUZZ STEAL) =================
+let qTimerLeft = 25;
+let qTimerInterval = null;
+let stealWindowOpen = false;
+let stealWinnerTeamIdx = null;
+
+const ROUND_THEMES = [
+  { name: "Khởi động Lõi", mult: 1.0, sec: 25 },
+  { name: "Bão Electron", mult: 1.25, sec: 22 },
+  { name: "Đấu Trí Cao Trào", mult: 1.5, sec: 20 },
+  { name: "Chốt Hạ Mạng Lõi", mult: 2.0, sec: 18 }
+];
+
+function getRoundTheme() {
+  const idx = Math.min(ROUND_THEMES.length - 1, Math.max(0, (cryptoRound || 1) - 1));
+  return ROUND_THEMES[idx];
+}
+
+function updateRoundThemePill() {
+  const el = document.getElementById('roundThemePill');
+  if (!el) return;
+  const th = getRoundTheme();
+  el.textContent = `⚡ Vòng ${cryptoRound}: ${th.name} (x${th.mult})`;
+}
+
+function startQuestionTimer() {
+  stopQuestionTimer();
+  if (mode === 'crypto' && cryptoGameEnded) return;
+  const th = getRoundTheme();
+  qTimerLeft = (mode === 'crypto') ? th.sec : 25;
+  renderQuestionTimer();
+  qTimerInterval = setInterval(() => {
+    if (questionSolved) { stopQuestionTimer(); return; }
+    qTimerLeft -= 1;
+    renderQuestionTimer();
+    if (qTimerLeft <= 5 && qTimerLeft > 0) {
+      playTone(920, 0.05, 'triangle', 0.06);
+    }
+    if (qTimerLeft <= 0) {
+      stopQuestionTimer();
+      sfx.err();
+      showToast("⏱ Hết giờ! Cơ hội Cướp lượt cho các đội khác!");
+      if (mode === 'crypto') {
+        const cur = cryptoTeams[cryptoTurn];
+        if (cur) applyTracePenalty(cur, 10);
+        renderCryptoBoard();
+        stealWindowOpen = true;
+        openStealModal();
+      }
+    }
+  }, 1000);
+}
+
+function stopQuestionTimer() {
+  if (qTimerInterval) { clearInterval(qTimerInterval); qTimerInterval = null; }
+}
+
+function renderQuestionTimer() {
+  const el = document.getElementById('qTimerPill');
+  if (!el) return;
+  el.textContent = `⏱ ${Math.max(0, qTimerLeft)}s`;
+  el.style.background = qTimerLeft <= 5 ? 'var(--rose-soft)' : 'var(--amber-soft)';
+  el.style.color = qTimerLeft <= 5 ? '#9f1239' : '#92400e';
+}
+
+function openStealModal() {
+  if (mode !== 'crypto' || cryptoGameEnded) { showToast("Chỉ dùng Cướp lượt ở chế độ Crypto Breach."); return; }
+  const box = document.getElementById('stealTeamList');
+  if (!box) return;
+  box.innerHTML = cryptoTeams.map((t, idx) => {
+    if (idx === cryptoTurn || t.eliminated) return '';
+    return `<button class="team-item" style="width:100%;display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="awardStealBuzz(${idx})">
+      <span style="font-weight:800;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${t.color};margin-right:6px;"></span>${t.name}</span>
+      <span class="mini-badge info">+50 Coin</span>
+    </button>`;
+  }).join('') || '<div class="muted">Không có đội khả dụng.</div>';
+  document.getElementById('stealModal').classList.remove('hidden');
+}
+
+function awardStealBuzz(idx) {
+  closeModal('stealModal');
+  const team = cryptoTeams[idx];
+  if (!team || team.eliminated) return;
+  team.coin += 50;
+  team.publicCoin = (team.publicCoin !== undefined ? team.publicCoin : team.coin - 50) + 50;
+  stealWindowOpen = false;
+  sfx.ok();
+  arenaFlashTeam(idx, 0xd97706, `🔥 ${team.name} cướp lượt +50 Coin!`);
+  arenaPacket(new THREE.Vector3(0,1.6,0), new THREE.Vector3(arenaTowers[idx]?.x || 0, 1.5, arenaTowers[idx]?.z || 0), 0xd97706);
+  if (!isHostConnected) {
+    logSys(`🔥 <b>${team.name}</b> phản xạ nhanh cướp lượt (<b>+50 Coin</b>).`);
+  } else {
+    logSys(`🔥 Có đội vừa cướp lượt thành công!`);
+  }
+  renderCryptoBoard();
+  pushHostStateToFirebase();
+  setTimeout(advanceCryptoTurn, 900);
+}
+
+
+// ================= MC GAMESHOW ANNOUNCER (ZERO LEAK) =================
+let mcEnabled = true;
+let mcHideTimer = null;
+
+function toggleMcBanner() {
+  mcEnabled = !mcEnabled;
+  const btn = document.getElementById('btnMcToggle');
+  const ticker = document.getElementById('mcTicker');
+  if (btn) btn.textContent = mcEnabled ? 'MC: Bật' : 'MC: Tắt';
+  if (ticker) ticker.style.opacity = mcEnabled ? '1' : '0.55';
+}
+
+function triggerMcAnnounce(msg, durationMs = 3400) {
+  if (!mcEnabled) return;
+  const ticker = document.getElementById('mcTicker');
+  const txt = document.getElementById('mcTickerText');
+  if (!ticker || !txt) return;
+  txt.textContent = msg;
+  ticker.classList.remove('pulse');
+  void ticker.offsetWidth;
+  ticker.classList.add('pulse');
+  clearTimeout(mcHideTimer);
+  if (durationMs > 0) {
+    mcHideTimer = setTimeout(() => {
+      const cur = cryptoTeams[cryptoTurn];
+      const th = getRoundTheme();
+      txt.textContent = cryptoGameEnded
+        ? '🏆 Tổng kết hoàn tất — chúc mừng các đội đã chiến đấu hết mình!'
+        : `🎙️ MC Lõi: ${th.name} (x${th.mult}) • Lượt của ${cur ? cur.name : 'đội'} — hội ý nhanh trước khi chốt!`;
+    }, durationMs);
+  }
+}
 
 // ================= BOOT =================
 syncTopSetSelect();
