@@ -934,7 +934,19 @@ const sfx = {
   err: () => { playTone(220,0.18,'sawtooth',0.09); setTimeout(()=>playTone(170,0.22,'sawtooth',0.09),110); },
   hack: () => { playTone(880,0.08,'square',0.07); setTimeout(()=>playTone(660,0.08,'square',0.07),70); setTimeout(()=>playTone(990,0.14,'triangle',0.09),150); },
   shield: () => { playTone(440,0.14,'triangle',0.1); setTimeout(()=>playTone(587,0.2,'triangle',0.1),90); },
-  click: () => playTone(600,0.04,'sine',0.06)
+  click: () => playTone(600,0.04,'sine',0.06),
+  mockLaugh: () => {
+    if (!audioEnabled) return;
+    const notes = [
+      [420, 0.08, 0],
+      [370, 0.08, 95],
+      [450, 0.09, 190],
+      [350, 0.14, 290]
+    ];
+    notes.forEach(([fr, dur, delay]) => {
+      setTimeout(() => playTone(fr, dur, 'triangle', 0.085), delay);
+    });
+  }
 };
 function toggleAudio() {
   audioEnabled = !audioEnabled;
@@ -1530,34 +1542,40 @@ function executeBlindHack(targetId, pct) {
   if (!target) return;
   arenaBeam(cryptoTurn, tIdx, 0x7c3aed);
 
+  const attackerLabel = getTeamDisplayName(cur);
+  const defenderLabel = getTeamDisplayName(target);
   if (target.shieldType === 'normal') {
     target.shieldType = null;
     cur.coin = Math.max(0, cur.coin - 50);
     applyTracePenalty(cur, 10);
-    if (!isHostConnected) {
-      sfx.err();
-      logSys(`🛡️💥 <b>${cur.name}</b> Hack Mù trúng <b>Khiên thường</b> của <b>${target.name}</b>! Khiên vỡ; ${cur.name} mất 50 Coin + 10% Trace.`);
-      showToast(`Trúng Khiên thường! -50 Coin, +10% Trace.`);
-    } else {
-      sfx.click();
-      setArenaHudEvent(`⚡ ${cur.name} đã xác nhận thao tác bí mật`);
-      logSys(`⚡ <b>${cur.name}</b> đã xác nhận thao tác bí mật trên tay cầm.`);
-    }
+    const normalMockPool = [
+      `Khà khà, ${attackerLabel} định hack ${defenderLabel} à? Đụng ngay khiên thường, bay 50 Coin với 10% Trace cho chừa nhé!`,
+      `Ồi ôi, ${attackerLabel} tưởng bở hack ${defenderLabel} dễ ăn lắm sao? Trúng khiên thường, mất 50 Coin, cộng 10% Trace — quê chưa!`,
+      `Hehe, ${attackerLabel} lao vào ${defenderLabel} như thiêu thân, khiên thường vả cho mất 50 Coin với 10% Trace!`
+    ];
+    const mcMsg = normalMockPool[Math.floor(Math.random() * normalMockPool.length)];
+    sfx.err();
+    triggerMcAnnounce(mcMsg, 4600, 'mock');
+    setArenaHudEvent(`🛡️💥 ${attackerLabel} mất 50 Coin`);
+    logSys(`🛡️💥 <b>${attackerLabel}</b> Hack Mù trúng <b>Khiên thường</b> của <b>${defenderLabel}</b>! Khiên vỡ; ${attackerLabel} mất 50 Coin + 10% Trace.`);
+    showToast(`Trúng Khiên thường! -50 Coin, +10% Trace.`);
   } else if (target.shieldType === 'reflect') {
     target.shieldType = null;
     const reflectLoss = Math.round(cur.coin * 0.10);
     cur.coin = Math.max(0, cur.coin - reflectLoss);
     target.coin += reflectLoss;
     applyTracePenalty(cur, 15);
-    if (!isHostConnected) {
-      sfx.err();
-      logSys(`⚡💥 <b>${cur.name}</b> Hack Mù trúng <b>Khiên phản đòn</b> của <b>${target.name}</b>! Khiên vỡ; ${cur.name} bị phản ${reflectLoss} Coin + 15% Trace!`);
-      showToast(`Trúng Khiên phản đòn! Mất ${reflectLoss} Coin, +15% Trace.`);
-    } else {
-      sfx.click();
-      setArenaHudEvent(`⚡ ${cur.name} đã xác nhận thao tác bí mật`);
-      logSys(`⚡ <b>${cur.name}</b> đã xác nhận thao tác bí mật trên tay cầm.`);
-    }
+    const reflectMockPool = [
+      `Hahaha, ${attackerLabel} hack ${defenderLabel} bị phản sát đau điếng! Bay luôn ${reflectLoss} Coin còn dính 15% Trace, cười ná thở!`,
+      `Úi giời, ${attackerLabel} tính cướp ${defenderLabel} mà quên bật radar à? Khiên phản đòn tát ngược ${reflectLoss} Coin, thêm 15% Trace!`,
+      `Khà khà, định ăn mảnh ${defenderLabel} hả ${attackerLabel}? Bị phản sát mất ${reflectLoss} Coin, cộng 15% Trace — đúng là trò cười của cả lớp!`
+    ];
+    const mcMsg = reflectMockPool[Math.floor(Math.random() * reflectMockPool.length)];
+    sfx.err();
+    triggerMcAnnounce(mcMsg, 4900, 'mock');
+    setArenaHudEvent(`⚡💥 ${attackerLabel} bị phản ${reflectLoss} Coin`);
+    logSys(`⚡💥 <b>${attackerLabel}</b> Hack Mù trúng <b>Khiên phản đòn</b> của <b>${defenderLabel}</b>! Khiên vỡ; ${attackerLabel} bị phản ${reflectLoss} Coin + 15% Trace!`);
+    showToast(`Trúng Khiên phản đòn! Mất ${reflectLoss} Coin, +15% Trace.`);
   } else {
     let steal = Math.round(target.coin * (pct / 100));
     steal = Math.min(steal, settings.maxSteal, target.coin);
@@ -1565,15 +1583,12 @@ function executeBlindHack(targetId, pct) {
     cur.coin += steal;
     target.robbedRound = cryptoRound;
     reactorPulse = 1;
-    if (!isHostConnected) {
-      sfx.hack();
-      logSys(`🔥 <b>${cur.name}</b> Hack Mù thành công <b>${target.name}</b>, cướp <b>${steal} Coin</b> (${pct}%)!`);
-      showToast(`Hack thành công +${steal} Coin!`);
-    } else {
-      sfx.click();
-      setArenaHudEvent(`⚡ ${cur.name} đã xác nhận thao tác bí mật`);
-      logSys(`⚡ <b>${cur.name}</b> đã xác nhận thao tác bí mật trên tay cầm.`);
-    }
+    const mcMsg = `🔥 ${attackerLabel} đã hack ${defenderLabel}, cướp được ${steal} Coin!`;
+    sfx.hack();
+    triggerMcAnnounce(mcMsg, 4200);
+    setArenaHudEvent(`🔥 ${attackerLabel} +${steal} Coin`);
+    logSys(`🔥 <b>${attackerLabel}</b> Hack Mù thành công <b>${defenderLabel}</b>, cướp <b>${steal} Coin</b> (${pct}%)!`);
+    showToast(`Hack thành công +${steal} Coin!`);
   }
   renderCryptoBoard();
   showCryptoActionBar(cryptoLastCorrectLevel);
@@ -1591,28 +1606,28 @@ function executeEMP(targetId) {
   arenaBeam(cryptoTurn, tIdx, 0xd97706);
   cryptoEmpUsed = true;
   cur.coin -= 150;
+  const empAttacker = getTeamDisplayName(cur);
+  const empDefender = getTeamDisplayName(target);
   if (target.shieldType) {
     const oldType = target.shieldType === 'reflect' ? 'Khiên phản đòn' : 'Khiên thường';
     target.shieldType = null;
     reactorPulse = 1;
-    if (!isHostConnected) {
-      sfx.hack();
-      logSys(`⚡ <b>${cur.name}</b> bắn EMP (150 Coin) vào <b>${target.name}</b> — ĐÃ PHÁ VỠ <b>${oldType}</b>!`);
-      showToast(`EMP trúng đích! Đã phá vỡ khiên!`);
-    } else {
-      sfx.click();
-      setArenaHudEvent(`⚡ ${cur.name} đã xác nhận thao tác EMP`);
-      logSys(`⚡ <b>${cur.name}</b> đã xác nhận thao tác EMP trên tay cầm.`);
-    }
+    sfx.hack();
+    triggerMcAnnounce(`⚡ ${empAttacker} bắn EMP vào ${empDefender}, phá vỡ ${oldType}!`, 3800);
+    setArenaHudEvent(`⚡ ${empAttacker} phá khiên ${empDefender}`);
+    logSys(`⚡ <b>${empAttacker}</b> bắn EMP (150 Coin) vào <b>${empDefender}</b> — ĐÃ PHÁ VỠ <b>${oldType}</b>!`);
+    showToast(`EMP trúng đích! Đã phá vỡ khiên!`);
   } else {
+    const empMissPool = [
+      `Hehe, ${empAttacker} bắn EMP vào ${empDefender} mà chẳng có cái khiên nào! Đốt 150 Coin lấy tiếng nổ cho vui à?`,
+      `Khà khà, ${empAttacker} quăng EMP trượt vỏ chuối vào ${empDefender} rồi! Mất 150 Coin không trúng gì, quê xệ!`,
+      `Ồi, ${empAttacker} xả EMP vào không khí của ${empDefender} — 150 Coin bốc hơi trong sự ngỡ ngàng của khán giả!`
+    ];
     sfx.click();
-    if (!isHostConnected) {
-      logSys(`💨 <b>${cur.name}</b> bắn EMP (150 Coin) vào <b>${target.name}</b> — nhưng mục tiêu không có khiên.`);
-      showToast(`EMP trượt! Bạn vẫn có thể Mua Khiên hoặc Hack Mù!`);
-    } else {
-      setArenaHudEvent(`⚡ ${cur.name} đã xác nhận thao tác EMP`);
-      logSys(`⚡ <b>${cur.name}</b> đã xác nhận thao tác EMP trên tay cầm.`);
-    }
+    triggerMcAnnounce(empMissPool[Math.floor(Math.random() * empMissPool.length)], 4200, 'mock');
+    setArenaHudEvent(`💨 EMP ${empAttacker} trượt`);
+    logSys(`💨 <b>${empAttacker}</b> bắn EMP (150 Coin) vào <b>${empDefender}</b> — nhưng mục tiêu không có khiên.`);
+    showToast(`EMP trượt! Bạn vẫn có thể Mua Khiên hoặc Hack Mù!`);
   }
   renderCryptoBoard();
   showCryptoActionBar(cryptoLastCorrectLevel);
@@ -3183,21 +3198,34 @@ let mcEnabled = true;
 let mcHideTimer = null;
 
 let mcVoiceEnabled = true;
-function speakMcVietnamese(text) {
+function speakMcVietnamese(text, tone = 'normal') {
   if (!mcEnabled || !mcVoiceEnabled) return;
   try {
     if (!('speechSynthesis' in window)) return;
-    const clean = String(text).replace(/[^\p{L}\p{N}\s,.:!?()-]/gu, ' ').replace(/\s+/g, ' ').trim();
+    const clean = String(text)
+      .replace(/Coin/gi, 'coi')
+      .replace(/EMP/gi, 'i em pi')
+      .replace(/[^\p{L}\p{N}\s,.:!?()-]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!clean) return;
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(clean);
     utter.lang = 'vi-VN';
-    utter.rate = 1.05;
-    utter.pitch = 1.0;
+    if (tone === 'mock') {
+      utter.rate = 0.93;
+      utter.pitch = 0.84;
+    } else {
+      utter.rate = 1.04;
+      utter.pitch = 1.02;
+    }
     const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
     const viVoice = voices.find(v => /vi/i.test(v.lang));
     if (viVoice) utter.voice = viVoice;
-    window.speechSynthesis.speak(utter);
+    const delay = tone === 'mock' ? 380 : 60;
+    setTimeout(() => {
+      try { window.speechSynthesis.speak(utter); } catch (e) {}
+    }, delay);
   } catch (e) {}
 }
 
@@ -3216,13 +3244,16 @@ function toggleMcBanner() {
   if (!mcEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
-function triggerMcAnnounce(msg, durationMs = 3400) {
+function triggerMcAnnounce(msg, durationMs = 3400, tone = 'normal') {
   if (!mcEnabled) return;
   const ticker = document.getElementById('mcTicker');
   const txt = document.getElementById('mcTickerText');
   if (!ticker || !txt) return;
   txt.textContent = msg;
-  speakMcVietnamese(msg);
+  if (tone === 'mock') {
+    sfx.mockLaugh();
+  }
+  speakMcVietnamese(msg, tone);
   ticker.classList.remove('pulse');
   void ticker.offsetWidth;
   ticker.classList.add('pulse');
