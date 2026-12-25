@@ -1179,6 +1179,8 @@ function startCryptoGame() {
   if (mode !== 'crypto') switchMode('crypto');
   cryptoGameStarted = true;
   cryptoGameEnded = false;
+  mcPendingAdvance = false;
+  releaseMcVoiceLock();
   const ov = document.getElementById('cryptoStartOverlay');
   if (ov) ov.classList.add('hidden');
   const qText = document.getElementById('qText');
@@ -1435,7 +1437,8 @@ function showCryptoActionBar(level, isNewTurn = false) {
     if (headerStrong) {
       headerStrong.textContent = `📱 Đang chờ ${cur ? cur.name : 'đội'} thao tác bí mật trên điện thoại (máy chiếu ẩn nút)...`;
     }
-    grid.innerHTML = `<div class="muted" style="grid-column:1/-1;padding:6px 2px;">🔒 Chế độ 2 màn hình đang bật: các nút Mua Khiên / Hack Mù / EMP đã được ẩn trên máy chiếu để tránh lộ chiến thuật.</div>`;
+    setTimeout(() => setMcTurnButtonsLock(mcVoiceBusy), 0);
+  grid.innerHTML = `<div class="muted" style="grid-column:1/-1;padding:6px 2px;">🔒 Chế độ 2 màn hình đang bật: các nút Mua Khiên / Hack Mù / EMP đã được ẩn trên máy chiếu để tránh lộ chiến thuật.</div>`;
     return;
   } else {
     const headerStrong = bar.querySelector('strong');
@@ -1555,7 +1558,7 @@ function executeBlindHack(targetId, pct) {
     ];
     const mcMsg = normalMockPool[Math.floor(Math.random() * normalMockPool.length)];
     sfx.err();
-    triggerMcAnnounce(mcMsg, 4600, 'mock');
+    triggerMcAnnounce(mcMsg, 4600, 'mock', true);
     setArenaHudEvent(`🛡️💥 ${attackerLabel} mất 50 Coin`);
     logSys(`🛡️💥 <b>${attackerLabel}</b> Hack Mù trúng <b>Khiên thường</b> của <b>${defenderLabel}</b>! Khiên vỡ; ${attackerLabel} mất 50 Coin + 10% Trace.`);
     showToast(`Trúng Khiên thường! -50 Coin, +10% Trace.`);
@@ -1572,7 +1575,7 @@ function executeBlindHack(targetId, pct) {
     ];
     const mcMsg = reflectMockPool[Math.floor(Math.random() * reflectMockPool.length)];
     sfx.err();
-    triggerMcAnnounce(mcMsg, 4900, 'mock');
+    triggerMcAnnounce(mcMsg, 4900, 'mock', true);
     setArenaHudEvent(`⚡💥 ${attackerLabel} bị phản ${reflectLoss} Coin`);
     logSys(`⚡💥 <b>${attackerLabel}</b> Hack Mù trúng <b>Khiên phản đòn</b> của <b>${defenderLabel}</b>! Khiên vỡ; ${attackerLabel} bị phản ${reflectLoss} Coin + 15% Trace!`);
     showToast(`Trúng Khiên phản đòn! Mất ${reflectLoss} Coin, +15% Trace.`);
@@ -1585,7 +1588,7 @@ function executeBlindHack(targetId, pct) {
     reactorPulse = 1;
     const mcMsg = `🔥 ${attackerLabel} đã hack ${defenderLabel}, cướp được ${steal} Coin!`;
     sfx.hack();
-    triggerMcAnnounce(mcMsg, 4200);
+    triggerMcAnnounce(mcMsg, 4200, 'normal', true);
     setArenaHudEvent(`🔥 ${attackerLabel} +${steal} Coin`);
     logSys(`🔥 <b>${attackerLabel}</b> Hack Mù thành công <b>${defenderLabel}</b>, cướp <b>${steal} Coin</b> (${pct}%)!`);
     showToast(`Hack thành công +${steal} Coin!`);
@@ -1613,7 +1616,7 @@ function executeEMP(targetId) {
     target.shieldType = null;
     reactorPulse = 1;
     sfx.hack();
-    triggerMcAnnounce(`⚡ ${empAttacker} bắn EMP vào ${empDefender}, phá vỡ ${oldType}!`, 3800);
+    triggerMcAnnounce(`⚡ ${empAttacker} bắn EMP vào ${empDefender}, phá vỡ ${oldType}!`, 3800, 'normal', true);
     setArenaHudEvent(`⚡ ${empAttacker} phá khiên ${empDefender}`);
     logSys(`⚡ <b>${empAttacker}</b> bắn EMP (150 Coin) vào <b>${empDefender}</b> — ĐÃ PHÁ VỠ <b>${oldType}</b>!`);
     showToast(`EMP trúng đích! Đã phá vỡ khiên!`);
@@ -1624,7 +1627,7 @@ function executeEMP(targetId) {
       `Ồi, ${empAttacker} xả EMP vào không khí của ${empDefender} — 150 Coin bốc hơi trong sự ngỡ ngàng của khán giả!`
     ];
     sfx.click();
-    triggerMcAnnounce(empMissPool[Math.floor(Math.random() * empMissPool.length)], 4200, 'mock');
+    triggerMcAnnounce(empMissPool[Math.floor(Math.random() * empMissPool.length)], 4200, 'mock', true);
     setArenaHudEvent(`💨 EMP ${empAttacker} trượt`);
     logSys(`💨 <b>${empAttacker}</b> bắn EMP (150 Coin) vào <b>${empDefender}</b> — nhưng mục tiêu không có khiên.`);
     showToast(`EMP trượt! Bạn vẫn có thể Mua Khiên hoặc Hack Mù!`);
@@ -1636,6 +1639,11 @@ function executeEMP(targetId) {
 
 function finishCryptoTurnWithoutAction() {
   if (!cryptoAwaitingAction) return;
+  if (mcVoiceBusy) {
+    mcPendingAdvance = true;
+    showToast("🔊 Đang đọc xong thông báo hack/phá khiên rồi mới chuyển lượt...");
+    return;
+  }
   advanceCryptoTurn();
 }
 
@@ -2001,7 +2009,13 @@ function handleAnswerResult(ok) {
 
     if (mode === 'crypto') {
       const cur = cryptoTeams[cryptoTurn];
-      triggerMcAnnounce(speedBonus ? `🚀 PHẢN XẠ ĐỈNH! ${cur.name} chốt gọn — thưởng tốc độ đã kích hoạt!` : `✓ ${cur.name} ghi điểm thành công — tín hiệu tay cầm đang mở!`, 3200);
+      const teamLabel = getTeamDisplayName(cur);
+      const wrongMockPool = [
+        `Úi, ${teamLabel} bấm nhanh mà sai bét rồi! Cộng 15% Trace, nhường sân cho đội khác cướp lượt!`,
+        `Khà khà, vội vàng là dễ trượt lắm ${teamLabel} ơi! +15% Trace, mở cửa cướp lượt ngay!`,
+        `✗ ${teamLabel} trả lời chưa đúng (+15% Trace) — cơ hội cướp lượt đang mở!`
+      ];
+      triggerMcAnnounce(wrongMockPool[Math.floor(Math.random() * wrongMockPool.length)], 3400, 'mock');
       applyTracePenalty(cur, 15);
       arenaFlashTeam(cryptoTurn, 0xe11d48, `✗ ${cur.name} +15% Trace`);
       stealWindowOpen = true;
@@ -2240,6 +2254,7 @@ function renderConfigTab() {
 }
 function addConfigTeam() {
   configTeams.push({ name: `Đội ${configTeams.length+1}`, color: TEAM_COLORS[configTeams.length % TEAM_COLORS.length] });
+  saveHackConfig();
   renderConfigTab();
 }
 function addConfigGroup() {
@@ -2252,8 +2267,13 @@ function addConfigNode() {
   renderConfigTab();
 }
 function applyConfigChanges() {
-  resetCrypto(); resetSiege(); initMoleState(); renderMap();
-  showToast("Đã áp dụng cấu hình Đội / Nhóm / Node!");
+  configTeams = configTeams.map((t, i) => ({
+    name: (t.name || `Đội ${i + 1}`).trim() || `Đội ${i + 1}`,
+    color: t.color || TEAM_COLORS[i % TEAM_COLORS.length]
+  }));
+  saveHackConfig();
+  resetCrypto();
+  showToast(`Đã lưu & áp dụng ${configTeams.length} đội!`);
 }
 
 // Sets & JSON tab
@@ -2803,7 +2823,7 @@ function handleRemoteTeamAction(act) {
   } else if (act.type === 'emp') {
     executeEMP(act.targetId, true);
   } else if (act.type === 'finish_turn') {
-    finishCryptoTurnWithoutAction();
+    if (mcVoiceBusy) { mcPendingAdvance = true; } else { finishCryptoTurnWithoutAction(); }
   }
 }
 
@@ -2975,7 +2995,14 @@ function mcSendAction(payload) {
   const log = document.getElementById('mcPrivateLog');
   log.innerHTML = `<div>✓ Đã gửi lệnh bí mật: <b>${payload.type}</b></div>` + log.innerHTML;
 }
-function mcFinishTurn() { mcSendAction({ type: 'finish_turn' }); }
+function mcFinishTurn() {
+  if (mcVoiceBusy) {
+    mcPendingAdvance = true;
+    showToast("🔊 Đang đọc xong thông báo hack/phá khiên rồi mới chuyển lượt...");
+    return;
+  }
+  mcSendAction({ type: 'finish_turn' });
+}
 
 // Auto-open mobile view if URL has ?room=XXXX&role=mobile
 (function checkMobileUrl(){
@@ -3198,7 +3225,39 @@ let mcEnabled = true;
 let mcHideTimer = null;
 
 let mcVoiceEnabled = true;
-function speakMcVietnamese(text, tone = 'normal') {
+let mcVoiceBusy = false;
+let mcVoiceGuardTimer = null;
+let mcPendingAdvance = false;
+
+function setMcTurnButtonsLock(locked) {
+  const hostBtn = document.querySelector('#cryptoActionBar button.emerald');
+  if (hostBtn) {
+    hostBtn.disabled = !!locked;
+    hostBtn.textContent = locked
+      ? '🔊 Đang đọc thông báo...'
+      : '✓ Xong & Chuyển đội tiếp theo ➔';
+  }
+  const mcFinishBtn = document.querySelector('#mcActivePane button.emerald');
+  if (mcFinishBtn) {
+    mcFinishBtn.disabled = !!locked;
+    mcFinishBtn.textContent = locked
+      ? '🔊 Đang đọc thông báo...'
+      : '✓ Xong & Chuyển đội tiếp theo ➔';
+  }
+}
+
+function releaseMcVoiceLock() {
+  clearTimeout(mcVoiceGuardTimer);
+  mcVoiceGuardTimer = null;
+  mcVoiceBusy = false;
+  setMcTurnButtonsLock(false);
+  if (mcPendingAdvance && cryptoAwaitingAction) {
+    mcPendingAdvance = false;
+    advanceCryptoTurn();
+  }
+}
+
+function speakMcVietnamese(text, tone = 'normal', lockTurnAdvance = false) {
   if (!mcEnabled || !mcVoiceEnabled) return;
   try {
     if (!('speechSynthesis' in window)) return;
@@ -3220,13 +3279,34 @@ function speakMcVietnamese(text, tone = 'normal') {
       utter.pitch = 1.02;
     }
     const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-    const viVoice = voices.find(v => /vi/i.test(v.lang));
-    if (viVoice) utter.voice = viVoice;
+    const viVoices = voices.filter(v => /vi/i.test(v.lang));
+    const maleHint = /nam|male|minh|an|hoai|duc|viet|quoc|manh|tuan|danny|aaron/i;
+    const femaleHint = /nu|nữ|female|linh|mai|hoa|lan|thu|thao|ngoc|trang|van|my|siri/i;
+    let chosenVoice = null;
+    if (tone === 'mock') {
+      chosenVoice = viVoices.find(v => maleHint.test(v.name)) || viVoices[viVoices.length - 1] || viVoices[0];
+    } else {
+      chosenVoice = viVoices.find(v => femaleHint.test(v.name)) || viVoices[0];
+    }
+    if (chosenVoice) utter.voice = chosenVoice;
     const delay = tone === 'mock' ? 380 : 60;
+    if (lockTurnAdvance) {
+      mcVoiceBusy = true;
+      setMcTurnButtonsLock(true);
+      const estMs = Math.max(2200, Math.min(9000, clean.length * 85 + delay + 900));
+      clearTimeout(mcVoiceGuardTimer);
+      mcVoiceGuardTimer = setTimeout(releaseMcVoiceLock, estMs);
+      utter.onend = () => releaseMcVoiceLock();
+      utter.onerror = () => releaseMcVoiceLock();
+    }
     setTimeout(() => {
-      try { window.speechSynthesis.speak(utter); } catch (e) {}
+      try { window.speechSynthesis.speak(utter); } catch (e) {
+        if (lockTurnAdvance) releaseMcVoiceLock();
+      }
     }, delay);
-  } catch (e) {}
+  } catch (e) {
+    if (lockTurnAdvance) releaseMcVoiceLock();
+  }
 }
 
 function toggleMcVoice() {
@@ -3244,8 +3324,11 @@ function toggleMcBanner() {
   if (!mcEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
-function triggerMcAnnounce(msg, durationMs = 3400, tone = 'normal') {
-  if (!mcEnabled) return;
+function triggerMcAnnounce(msg, durationMs = 3400, tone = 'normal', lockTurnAdvance = false) {
+  if (!mcEnabled) {
+    if (lockTurnAdvance) releaseMcVoiceLock();
+    return;
+  }
   const ticker = document.getElementById('mcTicker');
   const txt = document.getElementById('mcTickerText');
   if (!ticker || !txt) return;
@@ -3253,7 +3336,12 @@ function triggerMcAnnounce(msg, durationMs = 3400, tone = 'normal') {
   if (tone === 'mock') {
     sfx.mockLaugh();
   }
-  speakMcVietnamese(msg, tone);
+  const canSpeak = mcVoiceEnabled && ('speechSynthesis' in window);
+  if (lockTurnAdvance && !canSpeak) {
+    releaseMcVoiceLock();
+  } else {
+    speakMcVietnamese(msg, tone, lockTurnAdvance);
+  }
   ticker.classList.remove('pulse');
   void ticker.offsetWidth;
   ticker.classList.add('pulse');
