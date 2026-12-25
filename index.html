@@ -1172,14 +1172,22 @@ function applyTracePenalty(team, addTrace) {
 function renderCryptoBoard() {
   document.getElementById('cryptoRoundLabel').textContent = `Vòng ${cryptoRound}`;
   const board = document.getElementById('cryptoBoard');
-  const sortedScores = [...cryptoTeams].sort((a,b) => b.coin - a.coin).map(t => t.coin);
+  const sortedTeams = [...cryptoTeams].sort((a,b) => b.coin - a.coin);
+  const rankMap = {};
+  let currentRank = 1;
+  sortedTeams.forEach((t, idx) => {
+    if (idx > 0 && t.coin < sortedTeams[idx - 1].coin) currentRank = idx + 1;
+    rankMap[t.id] = currentRank;
+  });
   const maxCoin = Math.max(300, ...cryptoTeams.map(t => t.coin));
+  const hideSecretStats = !!isHostConnected;
   // GIỮ NGUYÊN THỨ TỰ CỐ ĐỊNH CÁC ĐỘI (KHÔNG NHẢY VỊ TRÍ)
   board.innerHTML = cryptoTeams.map((t) => {
-    const rankIdx = sortedScores.indexOf(t.coin);
+    const rankIdx = (rankMap[t.id] || 1) - 1;
     const rankBadge = rankIdx === 0 ? '🥇 Hạng 1' : rankIdx === 1 ? '🥈 Hạng 2' : rankIdx === 2 ? '🥉 Hạng 3' : `Hạng ${rankIdx+1}`;
     const isTurn = cryptoTeams[cryptoTurn]?.id === t.id && !t.eliminated;
     const hackLocked = t.hackLockedRound === cryptoRound;
+    const shownCoin = syncSettings.hideCoinDiff ? (t.publicCoin !== undefined ? t.publicCoin : t.coin) : t.coin;
     return `
       <div class="team-item ${isTurn ? 'active-turn' : ''} ${t.eliminated ? 'eliminated' : ''}" style="${isTurn ? `border-color:${t.color};` : ''}">
         <div class="team-top">
@@ -1188,11 +1196,11 @@ function renderCryptoBoard() {
             <span>${t.name}</span>
             <span class="mini-badge info">${rankBadge}</span>
           </div>
-          <div class="team-val">${(isHostConnected && syncSettings.hideCoinDiff) ? (t.publicCoin !== undefined ? t.publicCoin : t.coin) : t.coin} Coin</div>
+          <div class="team-val">${hideSecretStats ? '🔒 Ẩn Coin' : `${shownCoin} Coin`}</div>
         </div>
-        <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100,(t.coin/maxCoin)*100)}%;background:${t.color};"></div></div>
+        ${hideSecretStats ? '' : `<div class="bar-bg"><div class="bar-fill" style="width:${Math.min(100,(t.coin/maxCoin)*100)}%;background:${t.color};"></div></div>`}
         <div class="mini-badges">
-          <span class="mini-badge ${t.trace>=75?'danger':t.trace>=50?'warn':''}">Trace: ${t.trace}%</span>
+          ${hideSecretStats ? '<span class="mini-badge">🔒 Ẩn Trace</span>' : `<span class="mini-badge ${t.trace>=75?'danger':t.trace>=50?'warn':''}">Trace: ${t.trace}%</span>`}
           ${t.robbedRound === cryptoRound ? '<span class="mini-badge info">Đã bị cướp vòng này</span>' : ''}
           ${hackLocked ? '<span class="mini-badge warn">🔒 Khóa Hack vòng này</span>' : ''}
           ${t.skipTurns > 0 ? '<span class="mini-badge danger">⛔ Chờ mất lượt</span>' : ''}
@@ -1202,7 +1210,7 @@ function renderCryptoBoard() {
     `;
   }).join('');
   const cur = cryptoTeams[cryptoTurn];
-  if (cur) document.getElementById('hudTrace').textContent = `Trace lượt: ${cur.trace}%`;
+  if (cur) document.getElementById('hudTrace').textContent = hideSecretStats ? 'Trace: Ẩn' : `Trace lượt: ${cur.trace}%`;
   reactorShieldOn = !!(cur && cur.shieldType);
 }
 
@@ -1218,6 +1226,19 @@ function showCryptoActionBar(level, isNewTurn = false) {
   const bar = document.getElementById('cryptoActionBar');
   const grid = document.getElementById('cryptoActionGrid');
   bar.classList.remove('hidden');
+  if (isHostConnected) {
+    const headerStrong = bar.querySelector('strong');
+    if (headerStrong) {
+      headerStrong.textContent = `📱 Đang chờ ${cur ? cur.name : 'đội'} thao tác bí mật trên điện thoại (máy chiếu ẩn nút)...`;
+    }
+    grid.innerHTML = `<div class="muted" style="grid-column:1/-1;padding:6px 2px;">🔒 Chế độ 2 màn hình đang bật: các nút Mua Khiên / Hack Mù / EMP đã được ẩn trên máy chiếu để tránh lộ chiến thuật.</div>`;
+    return;
+  } else {
+    const headerStrong = bar.querySelector('strong');
+    if (headerStrong) {
+      headerStrong.textContent = `🎯 Chọn 1 trong 2 (Mua Khiên hoặc Hack Mù) & có thể dùng kèm EMP • Chọn xong bấm nút xanh bên phải:`;
+    }
+  }
 
   const isBasic = level === "Biết";
   const shieldCost = isBasic ? 150 : 250;
@@ -1261,8 +1282,13 @@ function doCryptoBuyShield(cost, type, fromRemote=false) {
   reactorPulse = 1;
   sfx.shield();
   arenaFlashTeam(cryptoTurn, 0x059669, `🛡️ ${cur.name} kích hoạt giao thức bảo mật`);
-  if (!isHostConnected && !fromRemote) logSys(`🛡️ <b>${cur.name}</b> đã mua <b>${type==='normal'?'Khiên thường (150 Coin)':'Khiên phản đòn (250 Coin)'}</b> — trạng thái khiên được ẩn với đối thủ.`);
-  showToast(`Đã bật ${type==='normal'?'Khiên thường':'Khiên phản đòn'}! Chọn tiếp EMP (nếu muốn) hoặc bấm "Xong & Sang lượt".`);
+  if (!isHostConnected && !fromRemote) {
+    logSys(`🛡️ <b>${cur.name}</b> đã mua <b>${type==='normal'?'Khiên thường (150 Coin)':'Khiên phản đòn (250 Coin)'}</b> — trạng thái khiên được ẩn với đối thủ.`);
+    showToast(`Đã bật ${type==='normal'?'Khiên thường':'Khiên phản đòn'}! Chọn tiếp EMP (nếu muốn) hoặc bấm "Xong & Sang lượt".`);
+  } else {
+    setArenaHudEvent(`⚡ ${cur.name} đã xác nhận giao thức lượt này`);
+    logSys(`⚡ <b>${cur.name}</b> đã xác nhận thao tác bí mật trên tay cầm.`);
+  }
   renderCryptoBoard();
   showCryptoActionBar(cryptoLastCorrectLevel);
   pushHostStateToFirebase();
@@ -1600,10 +1626,10 @@ function updateTurnChip() {
   const el = document.getElementById('turnChip');
   if (mode === 'crypto') {
     const t = cryptoTeams[cryptoTurn];
-    el.textContent = t ? `Lượt: ${t.name} • Trace ${t.trace}%` : '';
+    el.textContent = t ? (isHostConnected ? `Lượt: ${t.name}` : `Lượt: ${t.name} • Trace ${t.trace}%`) : '';
     el.style.background = t ? t.color : 'var(--primary)';
     const ah = document.getElementById('arenaHudTurn');
-    if (ah && t) ah.textContent = `Lượt: ${t.name} (${t.coin} Coin • Trace ${t.trace}%)`;
+    if (ah && t) ah.textContent = isHostConnected ? `Lượt: ${t.name} (Coin & Trace ẩn)` : `Lượt: ${t.name} (${t.coin} Coin • Trace ${t.trace}%)`;
   } else if (mode === 'siege') {
     const t = siegeTeams[siegeTurn];
     el.textContent = `Lượt: ${t ? t.name : ''}`;
@@ -1861,6 +1887,7 @@ function handleAnswerResult(ok) {
       logSys(`✓ <b>${cur.name}</b> trả lời đúng (${currentQ.level}) → <b>+${reward} Coin</b>. Hãy chọn 1 hành động chiến thuật.`);
       showCryptoActionBar(currentQ.level, true);
       pushHostStateToFirebase();
+    if (cryptoAwaitingAction) showCryptoActionBar(cryptoLastCorrectLevel, false);
     } else if (mode === 'mole') {
       const st = moleGroupsState[activeMoleGroupId];
       st.scan += 1;
@@ -2257,7 +2284,7 @@ function initArena3D() {
     arenaTowers.forEach((tw, idx) => {
       const team = cryptoTeams[idx];
       if (!team) return;
-      const targetH = Math.max(0.45, (team.coin / maxCoin) * 3.1);
+      const targetH = isHostConnected ? 1.4 : Math.max(0.45, (team.coin / maxCoin) * 3.1);
       tw.pillar.scale.y += (targetH - tw.pillar.scale.y) * 0.08;
       tw.pillar.position.y = tw.pillar.scale.y / 2;
       tw.cap.position.y = tw.pillar.scale.y + 0.12;
