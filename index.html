@@ -441,8 +441,11 @@
       <!-- Crypto Board -->
       <div class="card" id="side-crypto">
         <div class="card-head">
-          <h3>Bảng Xếp Hạng (<span id="cryptoRoundLabel">Vòng 1</span>)</h3>
-          <button onclick="resetCrypto()">↻ Ván mới</button>
+          <h3>Bảng Xếp Hạng (<span id="cryptoRoundLabel">Vòng 1 / 2</span>)</h3>
+          <div class="row" style="gap:5px;">
+            <button class="rose" style="padding:5px 9px;font-size:0.78rem;" onclick="endCryptoGame(true)">🏁 Kết thúc</button>
+            <button style="padding:5px 9px;font-size:0.78rem;" onclick="resetCrypto()">↻ Ván mới</button>
+          </div>
         </div>
         <div id="cryptoBoard"></div>
         <div class="muted mt-2">🛡️ <b>Hack Mù:</b> Trạng thái Khiên được <b>ẩn hoàn toàn</b> để giữ kịch tính khi chọn mục tiêu cướp hoặc dùng EMP.</div>
@@ -740,6 +743,7 @@
           <div class="mt-2" style="display:flex;flex-direction:column;gap:8px;font-size:0.88rem;">
             <label><input type="checkbox" id="chkTrapImmediate" checked onchange="settings.trapImmediate=this.checked;saveStateLocal();"> Node Siege: Cho đặt Bẫy Nhiễu ngay sau khi chiếm Node</label>
             <label>Trần cướp tối đa (Coin): <input type="number" id="numMaxSteal" value="250" style="width:90px;" onchange="settings.maxSteal=Number(this.value)||250;"></label>
+            <label>Số vòng thi (Crypto Breach): <input type="number" id="numMaxRounds" min="1" value="2" style="width:70px;" onchange="setCryptoMaxRounds(this.value);"> <span class="muted" id="maxRoundsHint"></span></label>
             <label>Đổi mã PIN Giáo viên: <input type="text" id="txtNewPin" value="1234" style="width:90px;" onchange="settings.pin=this.value.trim()||'1234';"></label>
           </div>
           <button class="emerald mt-3" onclick="applyConfigChanges()">✓ Áp dụng & Làm mới bàn chơi</button>
@@ -833,7 +837,7 @@
         <div id="mcPrivateLog" class="log-box" style="max-height:130px;"></div>
       </div>
 
-      <button onclick="leaveMobileController()" style="width:100%;">← Thoát tay cầm (về màn hình máy chiếu)</button>
+      <div class="muted" style="text-align:center;font-size:0.78rem;padding:6px;">🔒 Đã khóa tay cầm trong phòng chơi — hoàn thành ván đấu cùng lớp nhé!</div>
     </div>
   </div>
 </div>
@@ -857,6 +861,12 @@
           <button class="soft-blue" onclick="enterMobileControllerMode()">📱 Mở thử giao diện Tay cầm</button>
         </div>
         <div class="mt-2 muted" id="syncStatusText">Trạng thái: Chưa kết nối (đang chạy offline 1 máy chiếu).</div>
+        <div class="mt-2">
+          <label style="font-size:0.84rem;font-weight:600;">
+            Số vòng thi: <input type="number" id="syncMaxRounds" min="1" value="2" style="width:60px;padding:4px 6px;" onchange="setCryptoMaxRounds(this.value);" />
+            <span class="muted" id="syncMaxRoundsHint"></span>
+          </label>
+        </div>
         <div class="mt-2">
           <label style="font-size:0.84rem;font-weight:600;">
             <input type="checkbox" id="chkHideCoinMask" checked onchange="syncSettings.hideCoinDiff=this.checked;" />
@@ -1004,7 +1014,8 @@ function getDefaultQuestions() {
 let settings = {
   pin: "1234",
   trapImmediate: true,
-  maxSteal: 250
+  maxSteal: 250,
+  maxRounds: 2
 };
 let questionSets = [
   { id: "set_b15", name: "Bài 15: Phản ứng oxi hóa – khử (Mặc định)", modes: ["crypto","mole","siege","solo"], questions: getDefaultQuestions() }
@@ -1048,6 +1059,8 @@ let cryptoAwaitingAction = false;
 let cryptoLastCorrectLevel = "Biết";
 let cryptoMainActionUsed = false;
 let cryptoEmpUsed = false;
+let cryptoGameEnded = false;
+let usedCorrectQIds = new Set();
 
 // Mole Hunt state
 let moleGroupsState = {};
@@ -1067,6 +1080,61 @@ let solo = { coin: 0, trace: 0, timeLeft: 120, timerId: null, running: false };
 let pendingRoleMemberId = null;
 
 // ================= HELPERS =================
+function getMaxAllowedCryptoRounds() {
+  const pool = getQuestionsForMode('crypto');
+  const teamCount = Math.max(1, configTeams.length);
+  return Math.max(1, Math.floor(pool.length / teamCount));
+}
+
+function setCryptoMaxRounds(val) {
+  const maxAllowed = getMaxAllowedCryptoRounds();
+  let n = parseInt(val, 10) || 1;
+  if (n < 1) n = 1;
+  if (n > maxAllowed) {
+    n = maxAllowed;
+    const poolLen = getQuestionsForMode('crypto').length;
+    showToast(`Không đủ câu hỏi! ${poolLen} câu cho ${configTeams.length} đội chỉ tối đa ${maxAllowed} vòng.`);
+  }
+  settings.maxRounds = n;
+  updateMaxRoundsUI();
+  renderCryptoBoard();
+  pushHostStateToFirebase();
+}
+
+function updateMaxRoundsUI() {
+  const maxAllowed = getMaxAllowedCryptoRounds();
+  if (settings.maxRounds > maxAllowed) settings.maxRounds = maxAllowed;
+  const poolLen = getQuestionsForMode('crypto').length;
+  const hint = `(tối đa ${maxAllowed} vòng với ${poolLen} câu / ${configTeams.length} đội)`;
+  const inp1 = document.getElementById('numMaxRounds');
+  if (inp1) { inp1.max = maxAllowed; inp1.value = settings.maxRounds; }
+  const h1 = document.getElementById('maxRoundsHint');
+  if (h1) h1.textContent = hint;
+  const inp2 = document.getElementById('syncMaxRounds');
+  if (inp2) { inp2.max = maxAllowed; inp2.value = settings.maxRounds; }
+  const h2 = document.getElementById('syncMaxRoundsHint');
+  if (h2) h2.textContent = hint;
+}
+
+function endCryptoGame(manual = false) {
+  cryptoGameEnded = true;
+  cryptoAwaitingAction = false;
+  cryptoMainActionUsed = false;
+  cryptoEmpUsed = false;
+  cryptoGameEnded = false;
+  usedCorrectQIds = new Set();
+  updateMaxRoundsUI();
+  document.getElementById('cryptoActionBar').classList.add('hidden');
+  cryptoTeams.forEach(t => { t.publicCoin = t.coin; });
+  renderCryptoBoard();
+  updateTurnChip();
+  pushHostStateToFirebase();
+  const sorted = [...cryptoTeams].sort((a,b) => b.coin - a.coin);
+  const winner = sorted[0];
+  logSys(`🏁 <b>TRÒ CHƠI KẾT THÚC${manual ? ' (GV dừng sớm)' : ''}!</b> Đã mở bảng xếp hạng công khai đầy đủ Coin & Trace. Đội dẫn đầu: <b>${winner ? winner.name : ''}</b> (${winner ? winner.coin : 0} Coin).`);
+  showToast(`🏁 Kết thúc trò chơi! Mở bảng xếp hạng đầy đủ Coin & Trace.`);
+}
+
 function getActiveSet() { return questionSets.find(s => s.id === activeSetId) || questionSets[0]; }
 function getQuestionsForMode(m) {
   const active = getActiveSet();
@@ -1098,6 +1166,9 @@ function resetCrypto() {
   cryptoAwaitingAction = false;
   cryptoMainActionUsed = false;
   cryptoEmpUsed = false;
+  cryptoGameEnded = false;
+  usedCorrectQIds = new Set();
+  updateMaxRoundsUI();
   document.getElementById('cryptoActionBar').classList.add('hidden');
   renderCryptoBoard();
   updateTurnChip();
@@ -1111,6 +1182,9 @@ function advanceCryptoTurn() {
   cryptoAwaitingAction = false;
   cryptoMainActionUsed = false;
   cryptoEmpUsed = false;
+  cryptoGameEnded = false;
+  usedCorrectQIds = new Set();
+  updateMaxRoundsUI();
   document.getElementById('cryptoActionBar').classList.add('hidden');
 
   const alive = cryptoTeams.filter(t => !t.eliminated);
@@ -1126,6 +1200,10 @@ function advanceCryptoTurn() {
   do {
     cryptoTurn = (cryptoTurn + 1) % cryptoTeams.length;
     if (cryptoTurn === 0) {
+      if (cryptoRound >= settings.maxRounds) {
+        endCryptoGame(false);
+        return;
+      }
       cryptoRound += 1;
       // Expire shields after current round AND next round (hết hạn khi sang vòng thứ 3: shieldRound + 2)
       cryptoTeams.forEach(t => {
@@ -1170,7 +1248,7 @@ function applyTracePenalty(team, addTrace) {
 }
 
 function renderCryptoBoard() {
-  document.getElementById('cryptoRoundLabel').textContent = `Vòng ${cryptoRound}`;
+  document.getElementById('cryptoRoundLabel').textContent = cryptoGameEnded ? `Kết thúc (${cryptoRound}/${settings.maxRounds})` : `Vòng ${cryptoRound} / ${settings.maxRounds}`;
   const board = document.getElementById('cryptoBoard');
   const sortedTeams = [...cryptoTeams].sort((a,b) => b.coin - a.coin);
   const rankMap = {};
@@ -1180,7 +1258,7 @@ function renderCryptoBoard() {
     rankMap[t.id] = currentRank;
   });
   const maxCoin = Math.max(300, ...cryptoTeams.map(t => t.coin));
-  const hideSecretStats = !!isHostConnected;
+  const hideSecretStats = !!isHostConnected && !cryptoGameEnded;
   // GIỮ NGUYÊN THỨ TỰ CỐ ĐỊNH CÁC ĐỘI (KHÔNG NHẢY VỊ TRÍ)
   board.innerHTML = cryptoTeams.map((t) => {
     const rankIdx = (rankMap[t.id] || 1) - 1;
@@ -1341,18 +1419,30 @@ function executeBlindHack(targetId, pct) {
     target.shieldType = null;
     cur.coin = Math.max(0, cur.coin - 50);
     applyTracePenalty(cur, 10);
-    sfx.err();
-    logSys(`🛡️💥 <b>${cur.name}</b> Hack Mù trúng <b>Khiên thường</b> của <b>${target.name}</b>! Khiên vỡ; ${cur.name} mất 50 Coin + 10% Trace.`);
-    showToast(`Trúng Khiên thường! -50 Coin, +10% Trace.`);
+    if (!isHostConnected) {
+      sfx.err();
+      logSys(`🛡️💥 <b>${cur.name}</b> Hack Mù trúng <b>Khiên thường</b> của <b>${target.name}</b>! Khiên vỡ; ${cur.name} mất 50 Coin + 10% Trace.`);
+      showToast(`Trúng Khiên thường! -50 Coin, +10% Trace.`);
+    } else {
+      sfx.click();
+      setArenaHudEvent(`⚡ ${cur.name} đã xác nhận thao tác bí mật`);
+      logSys(`⚡ <b>${cur.name}</b> đã xác nhận thao tác bí mật trên tay cầm.`);
+    }
   } else if (target.shieldType === 'reflect') {
     target.shieldType = null;
     const reflectLoss = Math.round(cur.coin * 0.10);
     cur.coin = Math.max(0, cur.coin - reflectLoss);
     target.coin += reflectLoss;
     applyTracePenalty(cur, 15);
-    sfx.err();
-    logSys(`⚡💥 <b>${cur.name}</b> Hack Mù trúng <b>Khiên phản đòn</b> của <b>${target.name}</b>! Khiên vỡ; ${cur.name} bị phản ${reflectLoss} Coin + 15% Trace!`);
-    showToast(`Trúng Khiên phản đòn! Mất ${reflectLoss} Coin, +15% Trace.`);
+    if (!isHostConnected) {
+      sfx.err();
+      logSys(`⚡💥 <b>${cur.name}</b> Hack Mù trúng <b>Khiên phản đòn</b> của <b>${target.name}</b>! Khiên vỡ; ${cur.name} bị phản ${reflectLoss} Coin + 15% Trace!`);
+      showToast(`Trúng Khiên phản đòn! Mất ${reflectLoss} Coin, +15% Trace.`);
+    } else {
+      sfx.click();
+      setArenaHudEvent(`⚡ ${cur.name} đã xác nhận thao tác bí mật`);
+      logSys(`⚡ <b>${cur.name}</b> đã xác nhận thao tác bí mật trên tay cầm.`);
+    }
   } else {
     let steal = Math.round(target.coin * (pct / 100));
     steal = Math.min(steal, settings.maxSteal, target.coin);
@@ -1360,9 +1450,15 @@ function executeBlindHack(targetId, pct) {
     cur.coin += steal;
     target.robbedRound = cryptoRound;
     reactorPulse = 1;
-    sfx.hack();
-    logSys(`🔥 <b>${cur.name}</b> Hack Mù thành công <b>${target.name}</b>, cướp <b>${steal} Coin</b> (${pct}%)!`);
-    showToast(`Hack thành công +${steal} Coin!`);
+    if (!isHostConnected) {
+      sfx.hack();
+      logSys(`🔥 <b>${cur.name}</b> Hack Mù thành công <b>${target.name}</b>, cướp <b>${steal} Coin</b> (${pct}%)!`);
+      showToast(`Hack thành công +${steal} Coin!`);
+    } else {
+      sfx.click();
+      setArenaHudEvent(`⚡ ${cur.name} đã xác nhận thao tác bí mật`);
+      logSys(`⚡ <b>${cur.name}</b> đã xác nhận thao tác bí mật trên tay cầm.`);
+    }
   }
   renderCryptoBoard();
   showCryptoActionBar(cryptoLastCorrectLevel);
@@ -1384,13 +1480,24 @@ function executeEMP(targetId) {
     const oldType = target.shieldType === 'reflect' ? 'Khiên phản đòn' : 'Khiên thường';
     target.shieldType = null;
     reactorPulse = 1;
-    sfx.hack();
-    logSys(`⚡ <b>${cur.name}</b> bắn EMP (150 Coin) vào <b>${target.name}</b> — ĐÃ PHÁ VỠ <b>${oldType}</b>!`);
-    showToast(`EMP trúng đích! Đã phá vỡ khiên!`);
+    if (!isHostConnected) {
+      sfx.hack();
+      logSys(`⚡ <b>${cur.name}</b> bắn EMP (150 Coin) vào <b>${target.name}</b> — ĐÃ PHÁ VỠ <b>${oldType}</b>!`);
+      showToast(`EMP trúng đích! Đã phá vỡ khiên!`);
+    } else {
+      sfx.click();
+      setArenaHudEvent(`⚡ ${cur.name} đã xác nhận thao tác EMP`);
+      logSys(`⚡ <b>${cur.name}</b> đã xác nhận thao tác EMP trên tay cầm.`);
+    }
   } else {
     sfx.click();
-    logSys(`💨 <b>${cur.name}</b> bắn EMP (150 Coin) vào <b>${target.name}</b> — nhưng mục tiêu không có khiên.`);
-    showToast(`EMP trượt! Bạn vẫn có thể Mua Khiên hoặc Hack Mù!`);
+    if (!isHostConnected) {
+      logSys(`💨 <b>${cur.name}</b> bắn EMP (150 Coin) vào <b>${target.name}</b> — nhưng mục tiêu không có khiên.`);
+      showToast(`EMP trượt! Bạn vẫn có thể Mua Khiên hoặc Hack Mù!`);
+    } else {
+      setArenaHudEvent(`⚡ ${cur.name} đã xác nhận thao tác EMP`);
+      logSys(`⚡ <b>${cur.name}</b> đã xác nhận thao tác EMP trên tay cầm.`);
+    }
   }
   renderCryptoBoard();
   showCryptoActionBar(cryptoLastCorrectLevel);
@@ -1626,7 +1733,7 @@ function updateTurnChip() {
   const el = document.getElementById('turnChip');
   if (mode === 'crypto') {
     const t = cryptoTeams[cryptoTurn];
-    el.textContent = t ? (isHostConnected ? `Lượt: ${t.name}` : `Lượt: ${t.name} • Trace ${t.trace}%`) : '';
+    el.textContent = cryptoGameEnded ? '🏁 Đã kết thúc trò chơi' : (t ? (isHostConnected ? `Lượt: ${t.name}` : `Lượt: ${t.name} • Trace ${t.trace}%`) : '');
     el.style.background = t ? t.color : 'var(--primary)';
     const ah = document.getElementById('arenaHudTurn');
     if (ah && t) ah.textContent = isHostConnected ? `Lượt: ${t.name} (Coin & Trace ẩn)` : `Lượt: ${t.name} (${t.coin} Coin • Trace ${t.trace}%)`;
@@ -1713,20 +1820,35 @@ document.addEventListener('pointermove', (e) => {
 document.addEventListener('pointerup', () => { dragNodeId = null; });
 
 // ================= QUESTION ENGINE (7 TYPES, ZERO SPOILER ON WRONG) =================
+function pickUnusedQuestion(pool) {
+  const avail = pool.filter(q => !usedCorrectQIds.has(q.id));
+  if (!avail.length) return null;
+  return avail[Math.floor(Math.random() * avail.length)];
+}
 function loadQuestionForNode(nodeId, keepIfUnsolved=false) {
+  if (mode === 'crypto' && cryptoGameEnded) return;
   const pool = getQuestionsForMode(mode);
   if (!pool.length) return;
   const node = nodes.find(n => n.id === nodeId) || nodes[0];
   selectedNodeId = node.id;
-  // Pick deterministically-varied or random
-  const q = pool[Math.floor(Math.random() * pool.length)];
+  const q = pickUnusedQuestion(pool);
+  if (!q) {
+    showToast("Đã dùng hết toàn bộ câu hỏi chưa trả lời đúng!");
+    if (mode === 'crypto') endCryptoGame(false);
+    return;
+  }
   renderQuestion(q, node);
 }
 function loadNextQuestionForCurrentNode() {
+  if (mode === 'crypto' && cryptoGameEnded) return;
   const node = nodes.find(n => n.id === selectedNodeId) || nodes[0];
   const pool = getQuestionsForMode(mode);
   if (!pool.length) return;
-  const q = pool[Math.floor(Math.random() * pool.length)];
+  const q = pickUnusedQuestion(pool);
+  if (!q) {
+    showToast("Đã dùng hết toàn bộ câu hỏi chưa trả lời đúng!");
+    return;
+  }
   renderQuestion(q, node);
 }
 function loadQuestionByLevel(lv) {
@@ -1874,6 +1996,7 @@ function handleAnswerResult(ok) {
 
   if (ok) {
     questionSolved = true;
+    if (currentQ && currentQ.id) usedCorrectQIds.add(currentQ.id);
     reactorPulse = 1;
     sfx.ok();
     fb.innerHTML = `<div class="feedback ok">✓ Chính xác! ${currentQ.explain || ''}</div>`;
@@ -2113,6 +2236,7 @@ function importCSVText() {
 
 // Config tab
 function renderConfigTab() {
+  updateMaxRoundsUI();
   document.getElementById('cfgTeams').innerHTML = configTeams.map((t,i) => `
     <div class="row" style="margin-bottom:5px;">
       <input type="text" value="${t.name}" style="flex:1;" onchange="configTeams[${i}].name=this.value;" />
@@ -2284,7 +2408,7 @@ function initArena3D() {
     arenaTowers.forEach((tw, idx) => {
       const team = cryptoTeams[idx];
       if (!team) return;
-      const targetH = isHostConnected ? 1.4 : Math.max(0.45, (team.coin / maxCoin) * 3.1);
+      const targetH = (isHostConnected && !cryptoGameEnded) ? 1.4 : Math.max(0.45, (team.coin / maxCoin) * 3.1);
       tw.pillar.scale.y += (targetH - tw.pillar.scale.y) * 0.08;
       tw.pillar.position.y = tw.pillar.scale.y / 2;
       tw.cap.position.y = tw.pillar.scale.y + 0.12;
@@ -2517,6 +2641,7 @@ function openSyncModal() {
   if (!box.value.trim()) {
     box.value = saved || DEFAULT_FIREBASE_CONFIG_STR;
   }
+  updateMaxRoundsUI();
   document.getElementById('syncModal').classList.remove('hidden');
 }
 
@@ -2567,6 +2692,8 @@ function pushHostStateToFirebase() {
   if (!isHostConnected || !fbDb || !syncRoomCode) return;
   const payload = {
     round: cryptoRound,
+    maxRounds: settings.maxRounds,
+    gameEnded: cryptoGameEnded,
     turnIdx: cryptoTurn,
     awaitingAction: cryptoAwaitingAction,
     lastCorrectLevel: cryptoLastCorrectLevel,
@@ -2670,6 +2797,12 @@ function renderMobileControllerUI(st) {
   const turnState = document.getElementById('mcTurnState');
   const actionArea = document.getElementById('mcActionArea');
 
+  if (st.gameEnded) {
+    actionArea.classList.add('hidden');
+    turnState.classList.remove('hidden');
+    turnState.innerHTML = `🏁 <b>TRÒ CHƠI ĐÃ KẾT THÚC!</b><br><span class="muted">Xem bảng xếp hạng đầy đủ trên màn hình máy chiếu GV.</span>`;
+    return;
+  }
   if (isMyTurn && st.awaitingAction) {
     turnState.classList.add('hidden');
     actionArea.classList.remove('hidden');
