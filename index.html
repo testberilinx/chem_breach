@@ -439,7 +439,8 @@
           <div class="row" style="gap:5px;">
             <button class="emerald" id="btnStartCryptoSide" style="padding:5px 9px;font-size:0.78rem;" onclick="startCryptoGame()">▶ Bắt đầu</button>
             <button class="rose" style="padding:5px 9px;font-size:0.78rem;" onclick="endCryptoGame(true)">🏁 Kết thúc</button>
-            <button style="padding:5px 9px;font-size:0.78rem;" onclick="resetCrypto()">↻ Ván mới</button>
+            <button style="padding:5px 9px;font-size:0.78rem;" onclick="resetCrypto(true)" title="Chơi lại từ đầu, giữ nguyên phòng và các đội đã vào">↻ Ván mới</button>
+            <button class="soft-rose" style="padding:5px 9px;font-size:0.78rem;" onclick="teacherFullReset()" title="Xóa sạch đội cũ và phòng cũ để dạy lớp mới">🧹 Reset GV</button>
           </div>
         </div>
         <div id="cryptoBoard"></div>
@@ -794,6 +795,7 @@
       </div>
 
       <div class="muted" style="text-align:center;font-size:0.78rem;padding:6px;">🔒 Đã khóa tay cầm trong phòng chơi — hoàn thành ván đấu cùng lớp nhé!</div>
+      <div style="text-align:center;margin-top:4px;"><button onclick="resetMobileSession()" style="padding:5px 12px;font-size:0.78rem;">↺ Đổi đội / Xóa phiên máy này</button></div>
     </div>
   </div>
 </div>
@@ -1262,19 +1264,29 @@ function typeLabel(t) {
 function levelClass(lv) { return lv === "Vận dụng" ? "vandung" : lv === "Hiểu" ? "hieu" : "biet"; }
 
 // ================= INIT / RESET MODES =================
-function resetCrypto() {
-  cryptoTeams = configTeams.map((t, i) => ({
-    id: "T"+i, name: t.name || `Đội ${i+1}`, customName: "", joined: false, color: t.color,
-    coin: 200,
-    publicCoin: 200,
-    trace: 0,
-    shieldType: null, // null | 'normal' | 'reflect'
-    shieldRound: 0,
-    robbedRound: 0,
-    hackLockedRound: 0, // if == cryptoRound, cannot use Hack/EMP
-    skipTurns: 0,
-    eliminated: false
-  }));
+function resetCrypto(keepRoom = true) {
+  const prevMap = {};
+  if (keepRoom && Array.isArray(cryptoTeams)) {
+    cryptoTeams.forEach(pt => {
+      prevMap[pt.id] = { customName: pt.customName || "", joined: !!pt.joined };
+    });
+  }
+  cryptoTeams = configTeams.map((t, i) => {
+    const id = "T" + i;
+    const prev = (keepRoom && prevMap[id]) ? prevMap[id] : { customName: "", joined: false };
+    return {
+      id, name: t.name || `Đội ${i+1}`, customName: prev.customName, joined: prev.joined, color: t.color,
+      coin: 200,
+      publicCoin: 200,
+      trace: 0,
+      shieldType: null, // null | 'normal' | 'reflect'
+      shieldRound: 0,
+      robbedRound: 0,
+      hackLockedRound: 0, // if == cryptoRound, cannot use Hack/EMP
+      skipTurns: 0,
+      eliminated: false
+    };
+  });
   cryptoTurn = 0;
   cryptoRound = 1;
   cryptoAwaitingAction = false;
@@ -1291,6 +1303,15 @@ function resetCrypto() {
   usedCorrectQIds = new Set();
   usedQuestionIds = new Set();
   clearCryptoTurnState();
+  if (!keepRoom) {
+    try { sessionStorage.removeItem(SESSION_ROOM_KEY); } catch (e) {}
+    if (fbDb && syncRoomCode) {
+      try { fbDb.ref(`chem_breach/${syncRoomCode}/actions`).off(); } catch (e) {}
+    }
+    isHostConnected = false;
+    syncRoomCode = null;
+    hostActionsBoundRoom = null;
+  }
   clearInterval(stealCountdownInterval);
   stealCountdownLeft = settings.stealWindowSec || 15;
   mcPendingAdvance = false;
@@ -1307,6 +1328,22 @@ function resetCrypto() {
   if (mode === "crypto") showCryptoStartState();
   logSys("Đã khởi tạo ván mới <b>Crypto Breach</b> (mỗi đội 200 Coin, Hack Mù ẩn khiên).");
 }
+
+function teacherFullReset() {
+  if (!confirm("Reset sạch toàn bộ (GV)?\n• Xóa hết trạng thái ván đấu, tên đội đã vào phòng\n• Ngắt phòng QR cũ để tạo phòng mới hoàn toàn cho lớp mới\n(Bộ đề câu hỏi đã lưu vẫn giữ nguyên)")) return;
+  resetCrypto(false);
+  const roomEl = document.getElementById('hostRoomCode');
+  if (roomEl) roomEl.textContent = '----';
+  const statusEl = document.getElementById('syncStatusText');
+  if (statusEl) statusEl.textContent = 'Trạng thái: Đã reset sạch (chưa tạo phòng mới).';
+  const qrBox = document.getElementById('qrCodeBox');
+  if (qrBox) qrBox.innerHTML = '';
+  const hintEl = document.getElementById('joinUrlHint');
+  if (hintEl) hintEl.textContent = 'Tạo phòng để hiện mã QR & link tham gia.';
+  logSys("🧹 <b>Reset GV hoàn tất:</b> Đã làm mới toàn bộ đội, điểm và ngắt phòng QR cũ.");
+  showToast("Đã reset sạch toàn bộ! Mở QR để tạo phòng mới.");
+}
+
 
 function advanceCryptoTurn() {
   cryptoAwaitingAction = false;
@@ -2885,6 +2922,10 @@ function connectHostRoom(cfg, existingRoomCode = null, isExplicitNew = false) {
   syncRoomCode = existingRoomCode || (!isExplicitNew && savedRoom ? savedRoom : String(Math.floor(1000 + Math.random() * 9000)));
   isHostConnected = true;
   try { sessionStorage.setItem(SESSION_ROOM_KEY, syncRoomCode); } catch (e) {}
+  if (isExplicitNew && Array.isArray(cryptoTeams)) {
+    cryptoTeams.forEach(t => { t.joined = false; t.customName = ''; });
+    saveCryptoTurnState();
+  }
 
   const roomEl = document.getElementById('hostRoomCode');
   if (roomEl) roomEl.textContent = syncRoomCode;
@@ -3022,6 +3063,14 @@ function enterMobileControllerMode(roomOverride) {
   sel.innerHTML = configTeams.map((t, i) => `<option value="T${i}">${t.name}</option>`).join('');
 }
 
+function resetMobileSession() {
+  try { localStorage.removeItem(LOCAL_MOBILE_SESSION_KEY); } catch (e) {}
+  mobileState.teamId = '';
+  mobileState.customName = '';
+  document.getElementById('mcActivePane').classList.add('hidden');
+  document.getElementById('mcJoinCard').classList.remove('hidden');
+}
+
 function leaveMobileController() {
   mobileState.active = false;
   document.getElementById('mobileControllerView').classList.add('hidden');
@@ -3075,7 +3124,13 @@ function tryAutoRejoinMobileSession(roomOverride) {
     const raw = localStorage.getItem(LOCAL_MOBILE_SESSION_KEY);
     if (!raw) return false;
     const sess = JSON.parse(raw);
-    const room = (roomOverride || sess.room || '').trim();
+    const savedRoom = (sess.room || '').trim();
+    const overrideRoom = (roomOverride || '').trim();
+    if (overrideRoom && savedRoom && overrideRoom !== savedRoom) {
+      try { localStorage.removeItem(LOCAL_MOBILE_SESSION_KEY); } catch (e) {}
+      return false;
+    }
+    const room = (overrideRoom || savedRoom).trim();
     if (!room || !sess.teamId) return false;
     mobileState.roomCode = room;
     mobileState.teamId = sess.teamId;
