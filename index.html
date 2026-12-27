@@ -1563,9 +1563,9 @@ function executeBlindHack(targetId, pct) {
     cur.coin = Math.max(0, cur.coin - 50);
     applyTracePenalty(cur, 10);
     const normalMockPool = [
-      `Khà khà, ${attackerLabel} định hack ${defenderLabel} à? Đụng ngay khiên thường, bay 50 Coin với 10% Trace cho chừa nhé!`,
+      `${attackerLabel} định hack ${defenderLabel} à? Đụng ngay khiên thường, bay 50 Coin với 10% Trace cho chừa nhé!`,
       `Ồi ôi, ${attackerLabel} tưởng bở hack ${defenderLabel} dễ ăn lắm sao? Trúng khiên thường, mất 50 Coin, cộng 10% Trace — quê chưa!`,
-      `Hehe, ${attackerLabel} lao vào ${defenderLabel} như thiêu thân, khiên thường vả cho mất 50 Coin với 10% Trace!`
+      `${attackerLabel} lao vào ${defenderLabel} như thiêu thân, khiên thường vả cho mất 50 Coin với 10% Trace!`
     ];
     const mcMsg = normalMockPool[Math.floor(Math.random() * normalMockPool.length)];
     sfx.err();
@@ -1580,9 +1580,9 @@ function executeBlindHack(targetId, pct) {
     target.coin += reflectLoss;
     applyTracePenalty(cur, 15);
     const reflectMockPool = [
-      `Hahaha, ${attackerLabel} hack ${defenderLabel} bị phản sát đau điếng! Bay luôn ${reflectLoss} Coin còn dính 15% Trace, cười ná thở!`,
+      `${attackerLabel} hack ${defenderLabel} bị phản sát đau điếng! Bay luôn ${reflectLoss} Coin còn dính 15% Trace, lần này chừa nhé!`,
       `Úi giời, ${attackerLabel} tính cướp ${defenderLabel} mà quên bật radar à? Khiên phản đòn tát ngược ${reflectLoss} Coin, thêm 15% Trace!`,
-      `Khà khà, định ăn mảnh ${defenderLabel} hả ${attackerLabel}? Bị phản sát mất ${reflectLoss} Coin, cộng 15% Trace — đúng là trò cười của cả lớp!`
+      `Định ăn mảnh ${defenderLabel} hả ${attackerLabel}? Bị phản sát mất ${reflectLoss} Coin, cộng 15% Trace — cả lớp đang nhìn kìa!`
     ];
     const mcMsg = reflectMockPool[Math.floor(Math.random() * reflectMockPool.length)];
     sfx.err();
@@ -1634,8 +1634,8 @@ function executeEMP(targetId) {
     showToast(`EMP trúng đích! Đã phá vỡ khiên!`);
   } else {
     const empMissPool = [
-      `Hehe, ${empAttacker} bắn EMP vào ${empDefender} mà chẳng có cái khiên nào! Đốt 150 Coin lấy tiếng nổ cho vui à?`,
-      `Khà khà, ${empAttacker} quăng EMP trượt vỏ chuối vào ${empDefender} rồi! Mất 150 Coin không trúng gì, quê xệ!`,
+      `${empAttacker} bắn EMP vào ${empDefender} mà chẳng có cái khiên nào! Đốt 150 Coin lấy tiếng nổ cho vui à?`,
+      `${empAttacker} quăng EMP trượt vỏ chuối vào ${empDefender} rồi! Mất 150 Coin không trúng gì, hơi quê rồi đấy!`,
       `Ồi, ${empAttacker} xả EMP vào không khí của ${empDefender} — 150 Coin bốc hơi trong sự ngỡ ngàng của khán giả!`
     ];
     sfx.click();
@@ -2026,7 +2026,7 @@ function handleAnswerResult(ok) {
       const teamLabel = getTeamDisplayName(cur);
       const wrongMockPool = [
         `Úi, ${teamLabel} bấm nhanh mà sai bét rồi! Cộng 15% Trace, nhường sân cho đội khác cướp lượt!`,
-        `Khà khà, vội vàng là dễ trượt lắm ${teamLabel} ơi! +15% Trace, mở cửa cướp lượt ngay!`,
+        `Vội vàng là dễ trượt lắm ${teamLabel} ơi! +15% Trace, mở cửa cướp lượt ngay!`,
         `✗ ${teamLabel} trả lời chưa đúng (+15% Trace) — cơ hội cướp lượt đang mở!`
       ];
       triggerMcAnnounce(wrongMockPool[Math.floor(Math.random() * wrongMockPool.length)], 3400, 'mock');
@@ -3250,6 +3250,7 @@ let stealCountdownLeft = 15;
 
 function setQuestionTimerSeconds(val) {
   settings.questionTimerSec = parseInt(val, 10) || 0;
+  saveHackConfig();
   if (currentQ) startQuestionTimer();
 }
 let stealWindowOpen = false;
@@ -3493,6 +3494,7 @@ function speakMcVietnamese(text, tone = 'normal', lockTurnAdvance = false) {
     const clean = String(text)
       .replace(/Coin/gi, 'coi')
       .replace(/EMP/gi, 'i em pi')
+      .replace(/(?:^|[\s,.:!?()-])(?:ha+h*a*|he+h*e*|hi+h*i*|ho+h*o*|ka+k*a*|khà\s*khà|hí\s*hí|hố\s*hố)(?=$|[\s,.:!?()-])/gi, ' ')
       .replace(/[^\p{L}\p{N}\s,.:!?()-]/gu, ' ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -3634,7 +3636,7 @@ function initGitHubAudioElements() {
   if (!laughAudioEl) {
     laughAudioEl = new Audio(GITHUB_AUDIO_ASSETS.laughHaha);
     laughAudioEl.preload = 'auto';
-    laughAudioEl.volume = 0.85;
+    laughAudioEl.volume = 0.92;
     laughAudioEl.addEventListener('canplaythrough', () => { laughAudioReady = true; });
     laughAudioEl.addEventListener('error', () => { laughAudioReady = false; });
   }
@@ -3761,6 +3763,7 @@ loadHackConfig();
 syncTopSetSelect();
 resetCrypto();
 if (loadCryptoTurnState()) {
+  syncTopSetSelect();
   if (arenaInitialized) rebuildArenaTowers();
 }
 autoReconnectHostIfNeeded();
